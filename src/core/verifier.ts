@@ -7,6 +7,9 @@
  */
 import { coinflipBytesNeeded, coinSidesFromBytes, type CoinflipMode } from './coinflip';
 import { DICE_BYTES } from './dice';
+import type { PlinkoRisk } from './math';
+import { minesRoundBytes, startMines } from './mines';
+import { plinkoBytesNeeded, resolvePlinkoDrop, type PlinkoDrop } from './plinko';
 import { diceRollFromBytes, generateBytes, sha256Hex, type CoinSide } from './rng';
 
 export interface SeedTriple {
@@ -35,4 +38,16 @@ export async function verifyCoinflip(
 export async function verifyDice(seeds: SeedTriple): Promise<number> {
   const bytes = await generateBytes(seeds.serverSeed, seeds.clientSeed, seeds.nonce, DICE_BYTES);
   return diceRollFromBytes(bytes, 0);
+}
+
+/** Mine positions of a Mines round, in draw order. */
+export async function verifyMines(seeds: SeedTriple, mines: number): Promise<number[]> {
+  const bytes = await generateBytes(seeds.serverSeed, seeds.clientSeed, seeds.nonce, minesRoundBytes(mines));
+  return [...startMines(bytes, mines).minePositions];
+}
+
+/** Path, bucket and multiplier of a Plinko drop. */
+export async function verifyPlinko(seeds: SeedTriple, rows: number, risk: PlinkoRisk): Promise<PlinkoDrop> {
+  const bytes = await generateBytes(seeds.serverSeed, seeds.clientSeed, seeds.nonce, plinkoBytesNeeded(rows));
+  return resolvePlinkoDrop(bytes, rows, risk);
 }

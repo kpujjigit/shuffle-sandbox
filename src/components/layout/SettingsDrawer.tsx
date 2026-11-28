@@ -3,11 +3,28 @@ import { formatCoins, STARTING_BALANCE } from '../../core/math';
 import { useSandbox, useStore } from '../../hooks/useSandboxStore';
 import { Sheet } from '../ui/Sheet';
 
-/** Settings drawer: haptics toggle and hard reset (SPEC.md §2.2). The sound toggle arrives with Phase 4. */
+function Toggle({ label, detail, checked, onChange }: { label: string; detail: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="mb-3 flex min-h-11 items-center justify-between gap-3 rounded-2xl bg-control px-3 py-2">
+      <span>
+        <span className="block text-sm font-semibold">{label}</span>
+        <span className="block text-xs text-text-secondary">{detail}</span>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="h-6 w-6 shrink-0 accent-accent-primary"
+      />
+    </label>
+  );
+}
+
+/** Settings drawer: sound and haptics toggles, and hard reset (SPEC.md §2.2). */
 export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const store = useStore();
   const { roundActive, sandbox } = useSandbox();
-  const haptics = sandbox.settings.haptics;
   const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
@@ -19,19 +36,18 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
       <p className="mb-4 text-xs text-text-secondary">
         Sandbox Coins have no value and never leave this device. Everything is stored locally.
       </p>
-      <label className="mb-3 flex min-h-11 items-center justify-between gap-3 rounded-2xl bg-control px-3 py-2">
-        <span>
-          <span className="block text-sm font-semibold">Haptics</span>
-          <span className="block text-xs text-text-secondary">Vibration on taps, wins and losses where the device supports it.</span>
-        </span>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={haptics}
-          onChange={(e) => store.setSetting('haptics', e.target.checked)}
-          className="h-6 w-6 shrink-0 accent-accent-primary"
-        />
-      </label>
+      <Toggle
+        label="Sound"
+        detail="Synthesised clicks, flips, peg ticks and chimes. Nothing is downloaded."
+        checked={sandbox.settings.sound}
+        onChange={(v) => store.setSetting('sound', v)}
+      />
+      <Toggle
+        label="Haptics"
+        detail="Vibration on taps, wins and losses where the device supports it."
+        checked={sandbox.settings.haptics}
+        onChange={(v) => store.setSetting('haptics', v)}
+      />
       <div className="rounded-2xl border border-danger/40 p-3">
         <h3 className="text-sm font-semibold">Hard reset</h3>
         <p className="mt-1 text-xs text-text-secondary">

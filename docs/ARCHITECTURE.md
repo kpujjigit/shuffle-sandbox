@@ -23,8 +23,6 @@ The application is engineered as a zero-backend, fully deterministic, client-sid
 
 ```
 src/
-├── audio/
-│   └── soundEngine.ts           # Zero-dependency Web Audio API procedural sound synthesizer
 ├── components/
 │   ├── games/
 │   │   ├── CoinflipGame.tsx     # Coinflip interface & animation bindings
@@ -38,7 +36,10 @@ src/
 │       ├── GameNav.tsx          # Game selection routing and state toggles
 │       └── ProvablyFairDrawer.tsx # Verification modal, seed generator, and hash inspector
 ├── core/
+│   ├── audio.ts                 # Pure procedural sound recipes (SPEC.md Phase 4); played by src/platform/sound.ts
 │   ├── math.ts                  # Pure mathematical formulas, combinations, and house edge calculations
+│   ├── mines.ts                 # Mines board state: reveal, collect, replay
+│   ├── plinko.ts                # Plinko drop resolution, peg geometry and Hermite trajectory
 │   ├── rng.ts                   # Web Crypto API SHA-256 / HMAC-SHA256 engine
 │   └── verifier.ts              # Standalone third-party verification utility functions
 └── store/
@@ -63,9 +64,9 @@ Encapsulates non-mutative, stateless verification algorithms. Given an unhashed 
 
 Manages global state using Zustand. Tracks user bankroll balance, active keypair states (Server Seed Hash, Unhashed Active Server Seed, Active Client Seed), monotonic Nonce counter, user settings (audio/haptics), and a ring buffer log of the last 500 game rounds.
 
-### **`src/audio/soundEngine.ts`**
+### **`src/core/audio.ts` + `src/platform/sound.ts`**
 
-Synthesizes all application sound effects algorithmically via Web Audio API oscillators and noise buffers. Eliminates network fetch latencies and assets payload overhead.
+Synthesizes all application sound effects algorithmically via Web Audio API oscillators and noise buffers. Eliminates network fetch latencies and assets payload overhead. The recipes (pure data) live in `src/core/audio.ts` per SPEC.md Phase 4; `src/platform/sound.ts` plays them through one master gain node that the Settings sound toggle mutes.
 
 ### **`src/components/layout/`**
 

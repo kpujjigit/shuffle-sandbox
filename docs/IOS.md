@@ -18,9 +18,9 @@ Everything else is unchanged. There is no `server.url` in `capacitor.config.ts`,
 | Event | Web pattern | iOS haptic |
 | :-- | :-- | :-- |
 | Button tap | `8` | Impact, light |
-| Reveal (streak step, later Mines gem) | `[10, 20]` | Impact, medium |
+| Reveal (streak step, Mines gem) | `[10, 20]` | Impact, medium |
 | Bust | `[40, 30, 40]` | Notification, error |
-| Collect / win | `[15, 15, 30]` | Notification, success |
+| Collect / win (incl. a Plinko bucket above 1×) | `[15, 15, 30]` | Notification, success |
 
 The Settings drawer has a Haptics toggle (stored in `settings.haptics`).
 

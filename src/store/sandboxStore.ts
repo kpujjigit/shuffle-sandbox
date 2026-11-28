@@ -12,6 +12,9 @@
  *   cancelRound() refunds the stake if outcome generation itself failed.
  *                 The nonce stays consumed.
  *
+ * Only one round runs at a time, except Plinko: up to PLINKO_MAX_IN_FLIGHT
+ * balls may fall together, each its own round with its own nonce.
+ *
  * The unsettled round, audit log and revealed seeds are persisted next to the
  * balance (src/store/roundLog.ts), so a reload never drops a live round and
  * past rounds stay verifiable.
@@ -31,8 +34,9 @@ import {
   HISTORY_KEY,
   REVEALED_KEY,
   REVEALED_SEEDS_MAX,
+  PLINKO_MAX_IN_FLIGHT,
   loadRoundLog,
-  saveActiveRound,
+  saveActiveRounds,
   type ActiveRound,
   type AuditRecord,
   type GameId,
@@ -43,7 +47,7 @@ import {
 import type { StorageHelper } from './storage';
 
 export type { ActiveRound, AuditRecord, GameId, RevealedSeed, RoundParams, RoundTicket } from './roundLog';
-export { AUDIT_LOG_MAX, REVEALED_SEEDS_MAX } from './roundLog';
+export { AUDIT_LOG_MAX, PLINKO_MAX_IN_FLIGHT, REVEALED_SEEDS_MAX } from './roundLog';
 
 export interface RoundSettlement {
   win: boolean;
@@ -60,9 +64,11 @@ export interface StoreSnapshot {
   readonly session: SessionStats;
   readonly history: readonly AuditRecord[];
   readonly revealed: readonly RevealedSeed[];
-  /** The unsettled round, persisted so a reload can finish or resume it. */
+  /** Every unsettled round, persisted so a reload can finish or resume them. */
+  readonly activeRounds: readonly ActiveRound[];
+  /** The first unsettled round. Only Plinko ever has more than one. */
   readonly activeRound: ActiveRound | null;
-  /** Shorthand for activeRound !== null. */
+  /** Shorthand for activeRounds.length > 0. */
   readonly roundActive: boolean;
 }
 
@@ -73,8 +79,8 @@ export interface SandboxStore {
   ready(): Promise<void>;
   reload(): boolean;
   beginRound(gameId: GameId, bet: number, params?: RoundParams): RoundTicket | null;
-  /** Records a Coinflip streak pick before its flip is revealed. */
-  recordPick(pick: 0 | 1): void;
+  /** Records a Coinflip streak side or a Mines tile before it is revealed. */
+  recordPick(pick: number): void;
   settleRound(ticket: RoundTicket, settlement: RoundSettlement): AuditRecord;
   cancelRound(ticket: RoundTicket): void;
   setClientSeed(input: string): string | null;
@@ -90,6 +96,14 @@ export function isValidStake(bet: number, balance: number): boolean {
   return cents >= MIN_BET * 100 && cents <= MAX_BET * 100 && cents <= toHundredthsTruncated(balance);
 }
 
+const sameRound = (a: RoundTicket, b: RoundTicket) => a.nonce === b.nonce && a.serverSeedHash === b.serverSeedHash;
+
+/** A new round may start when nothing runs, or when it is one more Plinko ball beside others. */
+function canStartRound(gameId: GameId, active: readonly ActiveRound[]): boolean {
+  if (active.length === 0) return true;
+  return gameId === 'plinko' && active.length < PLINKO_MAX_IN_FLIGHT && active.every((r) => r.ticket.gameId === 'plinko');
+}
+
 function addCoins(a: number, b: number): number {
   return (toHundredthsTruncated(a) + toHundredthsTruncated(b)) / 100;
 }
@@ -102,8 +116,9 @@ export function createSandboxStore(storage: StorageHelper): SandboxStore {
     session: createSessionStats(),
     history: log.history,
     revealed: log.revealed,
-    activeRound: log.activeRound,
-    roundActive: log.activeRound !== null,
+    activeRounds: log.activeRounds,
+    activeRound: log.activeRounds[0] ?? null,
+    roundActive: log.activeRounds.length > 0,
   };
   let nextRecordId = log.history.reduce((max, r) => Math.max(max, r.id), 0) + 1;
   const listeners = new Set<() => void>();
@@ -118,10 +133,13 @@ export function createSandboxStore(storage: StorageHelper): SandboxStore {
     set({ ...patch, sandbox });
   };
 
-  const setActiveRound = (activeRound: ActiveRound | null): Partial<StoreSnapshot> => {
-    saveActiveRound(storage, activeRound);
-    return { activeRound, roundActive: activeRound !== null };
+  const setActiveRounds = (activeRounds: readonly ActiveRound[]): Partial<StoreSnapshot> => {
+    saveActiveRounds(storage, activeRounds);
+    return { activeRounds, activeRound: activeRounds[0] ?? null, roundActive: activeRounds.length > 0 };
   };
+
+  const withoutRound = (ticket: RoundTicket) =>
+    setActiveRounds(snapshot.activeRounds.filter((r) => !sameRound(r.ticket, ticket)));
 
   /** Recomputes the commitment, ignoring the result if the seed changed meanwhile. */
   const refreshHash = async (): Promise<void> => {
@@ -152,8 +170,10 @@ export function createSandboxStore(storage: StorageHelper): SandboxStore {
     },
 
     beginRound(gameId, bet, params = {}) {
-      const { sandbox, serverSeedHash, roundActive } = snapshot;
-      if (roundActive || serverSeedHash === '' || !isValidStake(bet, sandbox.balance)) return null;
+      const { sandbox, serverSeedHash, activeRounds } = snapshot;
+      if (!canStartRound(gameId, activeRounds) || serverSeedHash === '' || !isValidStake(bet, sandbox.balance)) {
+        return null;
+      }
       const stake = toHundredthsTruncated(bet) / 100;
       const ticket: RoundTicket = {
         gameId,
@@ -165,15 +185,15 @@ export function createSandboxStore(storage: StorageHelper): SandboxStore {
       };
       setSandbox(
         { ...sandbox, balance: addCoins(sandbox.balance, -stake), nonce: sandbox.nonce + 1 },
-        setActiveRound({ ticket, params, picks: [] }),
+        setActiveRounds([...activeRounds, { ticket, params, picks: [] }]),
       );
       return ticket;
     },
 
     recordPick(pick) {
-      const round = snapshot.activeRound;
-      if (!round) return;
-      set(setActiveRound({ ...round, picks: [...round.picks, pick] }));
+      const [round, ...rest] = snapshot.activeRounds;
+      if (!round || rest.length > 0) return;
+      set(setActiveRounds([{ ...round, picks: [...round.picks, pick] }]));
     },
 
     settleRound(ticket, settlement) {
@@ -197,7 +217,7 @@ export function createSandboxStore(storage: StorageHelper): SandboxStore {
       setSandbox(
         { ...sandbox, balance: addCoins(sandbox.balance, payout) },
         {
-          ...setActiveRound(null),
+          ...withoutRound(ticket),
           session: recordRound(snapshot.session, ticket.bet, payout, settlement.win),
           history,
         },
@@ -207,7 +227,7 @@ export function createSandboxStore(storage: StorageHelper): SandboxStore {
 
     cancelRound(ticket) {
       const { sandbox } = snapshot;
-      setSandbox({ ...sandbox, balance: addCoins(sandbox.balance, ticket.bet) }, setActiveRound(null));
+      setSandbox({ ...sandbox, balance: addCoins(sandbox.balance, ticket.bet) }, withoutRound(ticket));
     },
 
     setClientSeed(input) {
@@ -247,6 +267,7 @@ export function createSandboxStore(storage: StorageHelper): SandboxStore {
         session: createSessionStats(),
         history: [],
         revealed: [],
+        activeRounds: [],
         activeRound: null,
         roundActive: false,
       });

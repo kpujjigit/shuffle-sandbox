@@ -29,12 +29,14 @@ import { generateBytes, type CoinSide } from '../../core/rng';
 import { delay, prefersReducedMotion } from '../../hooks/delay';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useHotkeys } from '../../hooks/useHotkeys';
+import { useSound } from '../../hooks/useSound';
 import { useSandbox, useStore } from '../../hooks/useSandboxStore';
 import { settleStreak } from '../../store/recoverRound';
 import type { RoundParams, RoundTicket } from '../../store/sandboxStore';
 import { BetControls } from '../layout/BetControls';
 import { ActionButton, GameLayout, HotkeyHint } from '../layout/GameLayout';
 import { Segmented } from '../ui/Segmented';
+import { Stepper } from '../ui/Stepper';
 
 const FLIP_MS = 450;
 const TARGET_STAGGER_MS = 60;
@@ -103,6 +105,7 @@ export function CoinflipGame({ amount, onAmountChange, resumeStreak = null }: Ga
   const [banner, setBanner] = useState<Banner | null>(null);
   const busyRef = useRef(false);
   const haptic = useHaptics();
+  const sound = useSound();
 
   useEffect(() => {
     if (!resumeStreak) return;
@@ -118,13 +121,14 @@ export function CoinflipGame({ amount, onAmountChange, resumeStreak = null }: Ga
   const locked = busy || roundActive;
 
   const spinTo = useCallback((side: CoinSide) => {
+    sound('flip');
     setRotation((prev) => {
       const base = prev + 1440;
       const mod = ((base % 360) + 360) % 360;
       const target = side === HEADS ? 0 : 180;
       return base + ((target - mod + 360) % 360);
     });
-  }, []);
+  }, [sound]);
 
   /** Starts a round: stake + nonce are committed, then every byte is drawn before any animation. */
   const openRound = async (
@@ -160,6 +164,7 @@ export function CoinflipGame({ amount, onAmountChange, resumeStreak = null }: Ga
 
   const settleBanner = (win: boolean, payout: number, label: string) => {
     haptic(win ? 'collect' : 'bust');
+    sound(win ? 'win' : 'loss');
     setBanner(win ? { tone: 'win', text: `${label} · won ${formatCoins(payout)} Coins` } : { tone: 'loss', text: `${label} · no return` });
   };
 
@@ -186,6 +191,7 @@ export function CoinflipGame({ amount, onAmountChange, resumeStreak = null }: Ga
     const multiplier = streakMultiplier(state);
     const record = settleStreak(store, ticket, state);
     haptic(state.status === 'lost' ? 'bust' : 'collect');
+    sound(state.status === 'lost' ? 'bust' : 'collect');
     if (state.status === 'lost') {
       setBanner({ tone: 'loss', text: `${coinSideLabel(state.sides[state.step] as CoinSide)} · streak ended at ${state.step}` });
     } else {
@@ -212,6 +218,7 @@ export function CoinflipGame({ amount, onAmountChange, resumeStreak = null }: Ga
       if (next.status !== 'active') finishStreak(next);
       else {
         haptic('reveal');
+        sound('reveal');
         setBanner({ tone: 'info', text: `${coinSideLabel(next.sides[next.step - 1] as CoinSide)} · step ${next.step} of ${COINFLIP_MAX_STREAK}` });
       }
     });
@@ -231,6 +238,7 @@ export function CoinflipGame({ amount, onAmountChange, resumeStreak = null }: Ga
       if (!round) return;
       const result = resolveTargetFlips(pick, flips, minHits, round.bytes);
       setTargetOutcomes(result.outcomes);
+      sound('flip');
       const stagger = prefersReducedMotion() ? 0 : TARGET_STAGGER_MS;
       for (let i = 1; i <= result.outcomes.length; i++) {
         setTargetShown(i);
@@ -399,36 +407,4 @@ export function CoinflipGame({ amount, onAmountChange, resumeStreak = null }: Ga
   );
 
   return <GameLayout stage={stage} dock={dock} />;
-}
-
-function Stepper({
-  label,
-  value,
-  min,
-  max,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  disabled?: boolean;
-  onChange: (n: number) => void;
-}) {
-  const btn = 'min-h-11 min-w-11 rounded-lg text-base font-semibold text-text-secondary disabled:opacity-40';
-  return (
-    <div className="flex flex-1 items-center justify-between rounded-xl bg-control px-1">
-      <button type="button" className={btn} disabled={disabled || value <= min} onClick={() => onChange(value - 1)} aria-label={`Fewer ${label}`}>
-        −
-      </button>
-      <div className="text-center">
-        <div className="text-[10px] text-text-muted">{label}</div>
-        <div className="numeric-display text-sm font-medium">{value}</div>
-      </div>
-      <button type="button" className={btn} disabled={disabled || value >= max} onClick={() => onChange(value + 1)} aria-label={`More ${label}`}>
-        +
-      </button>
-    </div>
-  );
 }

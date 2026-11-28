@@ -51,3 +51,18 @@ export const CoinIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M12 7v10M9.5 9.5h3.75a1.75 1.75 0 0 1 0 3.5h-2.5a1.75 1.75 0 0 0 0 3.5H14.5" />
   </svg>
 );
+
+export const GemIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base({ strokeWidth: 1.5, ...p })}>
+    <path d="M6 3h12l4 6-10 12L2 9l4-6z" fill="currentColor" fillOpacity={0.25} />
+    <path d="M2 9h20M12 21L8 9l4-6 4 6-4 12" />
+  </svg>
+);
+
+export const MineIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base({ strokeWidth: 1.75, ...p })}>
+    <circle cx="12" cy="13" r="6.5" fill="currentColor" fillOpacity={0.3} />
+    <path d="M12 2.5v2.5M12 21v2M3.5 13H1.5M22.5 13h-2M6 7l-1.5-1.5M18 7l1.5-1.5M6 19l-1.5 1.5M18 19l1.5 1.5" />
+    <circle cx="9.5" cy="10.5" r="1.25" fill="currentColor" stroke="none" />
+  </svg>
+);
