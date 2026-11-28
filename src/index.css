@@ -69,6 +69,23 @@
     overscroll-behavior: contain;
   }
 
+  /*
+   * Game stage: centred, but if a short viewport can't fit it the stage
+   * scrolls vertically instead of clipping ("safe" keeps the top reachable).
+   * Horizontal panning and rubber-banding stay disabled.
+   */
+  .game-stage {
+    justify-content: safe center;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    scrollbar-width: none;
+  }
+  .game-stage::-webkit-scrollbar {
+    display: none;
+  }
+
   .numeric-display {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums lining-nums;
@@ -112,7 +129,7 @@
     perspective: 800px;
   }
   .coin-stage.coin-compact {
-    --coin-size: clamp(3.5rem, 11dvh, 6rem);
+    --coin-size: clamp(3rem, 8dvh, 5rem);
   }
   .coin-3d {
     position: absolute;
@@ -159,8 +176,8 @@
   }
   .mini-coin {
     display: inline-flex;
-    height: 1.75rem;
-    width: 1.75rem;
+    height: 1.5rem;
+    width: 1.5rem;
     align-items: center;
     justify-content: center;
     border-radius: 9999px;
@@ -247,6 +264,20 @@
     transform: scaleX(0.55);
     opacity: 0.4;
     filter: blur(3px);
+  }
+}
+
+/* Short viewports (e.g. iPhone SE in Safari with toolbars): trim the stage. */
+@media (max-height: 600px) {
+  .coin-stage {
+    --coin-size: clamp(3rem, 12dvh, 5rem);
+  }
+  .stage-caption {
+    display: none;
+  }
+  .game-stage {
+    padding-top: 0;
+    padding-bottom: 0;
   }
 }
 

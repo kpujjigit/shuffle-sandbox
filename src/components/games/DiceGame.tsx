@@ -94,7 +94,7 @@ export function DiceGame({ amount, onAmountChange }: GameProps) {
     setBusy(true);
     setNotice('');
     try {
-      const ticket = store.beginRound('dice', amount);
+      const ticket = store.beginRound('dice', amount, { winChance: odds.winChance, direction });
       if (!ticket) {
         setNotice(serverSeedHash ? 'Not enough Coins for that amount.' : 'Preparing seeds…');
         return;

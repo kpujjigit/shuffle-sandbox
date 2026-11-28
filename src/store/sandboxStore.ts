@@ -11,6 +11,10 @@
  *                 audit record with everything needed to verify the round.
  *   cancelRound() refunds the stake if outcome generation itself failed.
  *                 The nonce stays consumed.
+ *
+ * The unsettled round, audit log and revealed seeds are persisted next to the
+ * balance (src/store/roundLog.ts), so a reload never drops a live round and
+ * past rounds stay verifiable.
  */
 import { applyReload, calculatePayout, canReload, MIN_BET, MAX_BET, toHundredthsTruncated } from '../core/math';
 import { generateServerSeed, sanitizeClientSeed, sha256Hex } from '../core/rng';
@@ -22,53 +26,31 @@ import {
   type SandboxSettings,
   type SandboxState,
 } from './sandboxState';
+import {
+  AUDIT_LOG_MAX,
+  HISTORY_KEY,
+  REVEALED_KEY,
+  REVEALED_SEEDS_MAX,
+  loadRoundLog,
+  saveActiveRound,
+  type ActiveRound,
+  type AuditRecord,
+  type GameId,
+  type RevealedSeed,
+  type RoundParams,
+  type RoundTicket,
+} from './roundLog';
 import type { StorageHelper } from './storage';
 
-export type GameId = 'coinflip' | 'dice';
-
-/** Ring buffer size for the audit log (docs/ARCHITECTURE.md §2). */
-export const AUDIT_LOG_MAX = 500;
-/** Revealed seed pairs kept for verification in this session. */
-export const REVEALED_SEEDS_MAX = 20;
-
-export interface RoundTicket {
-  readonly gameId: GameId;
-  readonly bet: number;
-  readonly serverSeed: string;
-  readonly serverSeedHash: string;
-  readonly clientSeed: string;
-  readonly nonce: number;
-}
+export type { ActiveRound, AuditRecord, GameId, RevealedSeed, RoundParams, RoundTicket } from './roundLog';
+export { AUDIT_LOG_MAX, REVEALED_SEEDS_MAX } from './roundLog';
 
 export interface RoundSettlement {
   win: boolean;
   /** Multiplier applied to the stake (0 for a loss). */
   multiplier: number;
-  params: Readonly<Record<string, string | number>>;
+  params: RoundParams;
   outcome: readonly number[];
-}
-
-/** One verifiable round (docs/SECURITY.md §2.3). */
-export interface AuditRecord {
-  readonly id: number;
-  readonly gameId: GameId;
-  readonly serverSeedHash: string;
-  readonly clientSeed: string;
-  readonly nonce: number;
-  readonly params: Readonly<Record<string, string | number>>;
-  readonly outcome: readonly number[];
-  readonly bet: number;
-  readonly multiplier: number;
-  readonly payout: number;
-  readonly win: boolean;
-}
-
-export interface RevealedSeed {
-  readonly serverSeed: string;
-  readonly serverSeedHash: string;
-  readonly clientSeed: string;
-  /** Rounds played on this pair: nonces 0 to rounds - 1. */
-  readonly rounds: number;
 }
 
 export interface StoreSnapshot {
@@ -78,6 +60,9 @@ export interface StoreSnapshot {
   readonly session: SessionStats;
   readonly history: readonly AuditRecord[];
   readonly revealed: readonly RevealedSeed[];
+  /** The unsettled round, persisted so a reload can finish or resume it. */
+  readonly activeRound: ActiveRound | null;
+  /** Shorthand for activeRound !== null. */
   readonly roundActive: boolean;
 }
 
@@ -87,7 +72,9 @@ export interface SandboxStore {
   /** Resolves once the server seed commitment hash is ready. */
   ready(): Promise<void>;
   reload(): boolean;
-  beginRound(gameId: GameId, bet: number): RoundTicket | null;
+  beginRound(gameId: GameId, bet: number, params?: RoundParams): RoundTicket | null;
+  /** Records a Coinflip streak pick before its flip is revealed. */
+  recordPick(pick: 0 | 1): void;
   settleRound(ticket: RoundTicket, settlement: RoundSettlement): AuditRecord;
   cancelRound(ticket: RoundTicket): void;
   setClientSeed(input: string): string | null;
@@ -108,15 +95,17 @@ function addCoins(a: number, b: number): number {
 }
 
 export function createSandboxStore(storage: StorageHelper): SandboxStore {
+  const log = loadRoundLog(storage);
   let snapshot: StoreSnapshot = {
     sandbox: loadSandboxState(storage),
     serverSeedHash: '',
     session: createSessionStats(),
-    history: [],
-    revealed: [],
-    roundActive: false,
+    history: log.history,
+    revealed: log.revealed,
+    activeRound: log.activeRound,
+    roundActive: log.activeRound !== null,
   };
-  let nextRecordId = 1;
+  let nextRecordId = log.history.reduce((max, r) => Math.max(max, r.id), 0) + 1;
   const listeners = new Set<() => void>();
 
   const set = (patch: Partial<StoreSnapshot>): void => {
@@ -127,6 +116,11 @@ export function createSandboxStore(storage: StorageHelper): SandboxStore {
   const setSandbox = (sandbox: SandboxState, patch: Partial<StoreSnapshot> = {}): void => {
     saveSandboxState(storage, sandbox);
     set({ ...patch, sandbox });
+  };
+
+  const setActiveRound = (activeRound: ActiveRound | null): Partial<StoreSnapshot> => {
+    saveActiveRound(storage, activeRound);
+    return { activeRound, roundActive: activeRound !== null };
   };
 
   /** Recomputes the commitment, ignoring the result if the seed changed meanwhile. */
@@ -157,7 +151,7 @@ export function createSandboxStore(storage: StorageHelper): SandboxStore {
       return true;
     },
 
-    beginRound(gameId, bet) {
+    beginRound(gameId, bet, params = {}) {
       const { sandbox, serverSeedHash, roundActive } = snapshot;
       if (roundActive || serverSeedHash === '' || !isValidStake(bet, sandbox.balance)) return null;
       const stake = toHundredthsTruncated(bet) / 100;
@@ -171,9 +165,15 @@ export function createSandboxStore(storage: StorageHelper): SandboxStore {
       };
       setSandbox(
         { ...sandbox, balance: addCoins(sandbox.balance, -stake), nonce: sandbox.nonce + 1 },
-        { roundActive: true },
+        setActiveRound({ ticket, params, picks: [] }),
       );
       return ticket;
+    },
+
+    recordPick(pick) {
+      const round = snapshot.activeRound;
+      if (!round) return;
+      set(setActiveRound({ ...round, picks: [...round.picks, pick] }));
     },
 
     settleRound(ticket, settlement) {
@@ -192,12 +192,14 @@ export function createSandboxStore(storage: StorageHelper): SandboxStore {
         win: settlement.win,
       };
       const { sandbox } = snapshot;
+      const history = [record, ...snapshot.history].slice(0, AUDIT_LOG_MAX);
+      storage.write(HISTORY_KEY, history);
       setSandbox(
         { ...sandbox, balance: addCoins(sandbox.balance, payout) },
         {
-          roundActive: false,
+          ...setActiveRound(null),
           session: recordRound(snapshot.session, ticket.bet, payout, settlement.win),
-          history: [record, ...snapshot.history].slice(0, AUDIT_LOG_MAX),
+          history,
         },
       );
       return record;
@@ -205,7 +207,7 @@ export function createSandboxStore(storage: StorageHelper): SandboxStore {
 
     cancelRound(ticket) {
       const { sandbox } = snapshot;
-      setSandbox({ ...sandbox, balance: addCoins(sandbox.balance, ticket.bet) }, { roundActive: false });
+      setSandbox({ ...sandbox, balance: addCoins(sandbox.balance, ticket.bet) }, setActiveRound(null));
     },
 
     setClientSeed(input) {
@@ -224,10 +226,9 @@ export function createSandboxStore(storage: StorageHelper): SandboxStore {
         clientSeed: sandbox.clientSeed,
         rounds: sandbox.nonce,
       };
-      setSandbox(
-        { ...sandbox, serverSeed: generateServerSeed(), nonce: 0 },
-        { serverSeedHash: '', revealed: [revealed, ...snapshot.revealed].slice(0, REVEALED_SEEDS_MAX) },
-      );
+      const list = [revealed, ...snapshot.revealed].slice(0, REVEALED_SEEDS_MAX);
+      storage.write(REVEALED_KEY, list);
+      setSandbox({ ...sandbox, serverSeed: generateServerSeed(), nonce: 0 }, { serverSeedHash: '', revealed: list });
       readyPromise = refreshHash();
       await readyPromise;
       return revealed;
@@ -246,6 +247,7 @@ export function createSandboxStore(storage: StorageHelper): SandboxStore {
         session: createSessionStats(),
         history: [],
         revealed: [],
+        activeRound: null,
         roundActive: false,
       });
       readyPromise = refreshHash();

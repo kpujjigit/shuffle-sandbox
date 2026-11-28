@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   HEADS,
   TAILS,
@@ -29,7 +29,8 @@ import { generateBytes, type CoinSide } from '../../core/rng';
 import { delay, prefersReducedMotion } from '../../hooks/delay';
 import { useHotkeys } from '../../hooks/useHotkeys';
 import { useSandbox, useStore } from '../../hooks/useSandboxStore';
-import type { RoundTicket } from '../../store/sandboxStore';
+import { settleStreak } from '../../store/recoverRound';
+import type { RoundParams, RoundTicket } from '../../store/sandboxStore';
 import { BetControls } from '../layout/BetControls';
 import { ActionButton, GameLayout, HotkeyHint } from '../layout/GameLayout';
 import { Segmented } from '../ui/Segmented';
@@ -40,6 +41,8 @@ const TARGET_STAGGER_MS = 60;
 interface GameProps {
   amount: number;
   onAmountChange: (amount: number) => void;
+  /** A streak restored after a reload, to continue or Collect. */
+  resumeStreak?: StreakState | null;
 }
 
 interface Banner {
@@ -54,8 +57,8 @@ const MODE_OPTIONS = [
 ] as const;
 
 const SIDE_OPTIONS = [
-  { value: 'heads', label: 'Heads (A)' },
-  { value: 'tails', label: 'Tails (D)' },
+  { value: 'heads', label: 'Heads' },
+  { value: 'tails', label: 'Tails' },
 ] as const;
 
 const fmtX = (m: number) => `${m.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×`;
@@ -83,25 +86,33 @@ function MiniCoin({ side, hit, dim }: { side: CoinSide; hit: boolean; dim?: bool
 }
 
 /** Coinflip (SPEC.md §3.1): Classic, Streak (continuous) and Target modes with desktop hotkeys. */
-export function CoinflipGame({ amount, onAmountChange }: GameProps) {
+export function CoinflipGame({ amount, onAmountChange, resumeStreak = null }: GameProps) {
   const store = useStore();
-  const { sandbox, roundActive, serverSeedHash } = useSandbox();
+  const { sandbox, roundActive, serverSeedHash, activeRound } = useSandbox();
 
-  const [mode, setMode] = useState<CoinflipMode>('classic');
+  const [mode, setMode] = useState<CoinflipMode>(resumeStreak ? 'streak' : 'classic');
   const [pick, setPick] = useState<CoinSide>(HEADS);
   const [flips, setFlips] = useState(10);
   const [minHits, setMinHits] = useState(5);
   const [busy, setBusy] = useState(false);
   const [rotation, setRotation] = useState(0);
-  const [streak, setStreak] = useState<StreakState | null>(null);
+  const [streak, setStreak] = useState<StreakState | null>(resumeStreak);
   const [targetOutcomes, setTargetOutcomes] = useState<CoinSide[]>([]);
   const [targetShown, setTargetShown] = useState(0);
   const [banner, setBanner] = useState<Banner | null>(null);
-  const ticketRef = useRef<RoundTicket | null>(null);
   const busyRef = useRef(false);
 
+  useEffect(() => {
+    if (!resumeStreak) return;
+    setMode('streak');
+    setStreak(resumeStreak);
+    setBanner({ tone: 'info', text: `Streak restored at step ${resumeStreak.step}` });
+  }, [resumeStreak]);
+
   const flipMs = prefersReducedMotion() ? 0 : FLIP_MS;
-  const streakLive = streak !== null && streak.status === 'active' && ticketRef.current !== null;
+  const streakTicket =
+    activeRound?.ticket.gameId === 'coinflip' && activeRound.params.mode === 'streak' ? activeRound.ticket : null;
+  const streakLive = streak !== null && streak.status === 'active' && streakTicket !== null;
   const locked = busy || roundActive;
 
   const spinTo = useCallback((side: CoinSide) => {
@@ -114,8 +125,11 @@ export function CoinflipGame({ amount, onAmountChange }: GameProps) {
   }, []);
 
   /** Starts a round: stake + nonce are committed, then every byte is drawn before any animation. */
-  const openRound = async (byteCount: number): Promise<{ ticket: RoundTicket; bytes: Uint8Array } | null> => {
-    const ticket = store.beginRound('coinflip', amount);
+  const openRound = async (
+    byteCount: number,
+    params: RoundParams,
+  ): Promise<{ ticket: RoundTicket; bytes: Uint8Array } | null> => {
+    const ticket = store.beginRound('coinflip', amount, params);
     if (!ticket) {
       setBanner({ tone: 'info', text: serverSeedHash ? 'Not enough Coins for that amount.' : 'Preparing seeds…' });
       return null;
@@ -148,7 +162,7 @@ export function CoinflipGame({ amount, onAmountChange }: GameProps) {
   const playClassic = () =>
     run(async () => {
       setBanner(null);
-      const round = await openRound(coinflipBytesNeeded('classic'));
+      const round = await openRound(coinflipBytesNeeded('classic'), { mode: 'classic', pick });
       if (!round) return;
       const result = resolveClassicFlip(pick, round.bytes);
       spinTo(result.outcome);
@@ -162,17 +176,11 @@ export function CoinflipGame({ amount, onAmountChange }: GameProps) {
       settleBanner(result.win, record.payout, coinSideLabel(result.outcome));
     });
 
-  const settleStreak = (state: StreakState) => {
-    const ticket = ticketRef.current;
+  const finishStreak = (state: StreakState) => {
+    const ticket = store.getState().activeRound?.ticket;
     if (!ticket) return;
-    ticketRef.current = null;
     const multiplier = streakMultiplier(state);
-    const record = store.settleRound(ticket, {
-      win: multiplier > 0,
-      multiplier,
-      params: { mode: 'streak', steps: state.step },
-      outcome: revealedStreakSides(state),
-    });
+    const record = settleStreak(store, ticket, state);
     if (state.status === 'lost') {
       setBanner({ tone: 'loss', text: `${coinSideLabel(state.sides[state.step] as CoinSide)} · streak ended at ${state.step}` });
     } else {
@@ -185,23 +193,24 @@ export function CoinflipGame({ amount, onAmountChange }: GameProps) {
       let state = streak;
       if (!streakLive || !state) {
         setBanner(null);
-        const round = await openRound(coinflipBytesNeeded('streak'));
+        const round = await openRound(coinflipBytesNeeded('streak'), { mode: 'streak' });
         if (!round) return;
-        ticketRef.current = round.ticket;
         state = startStreak(round.bytes);
         setStreak(state);
       }
+      // Persist the pick before revealing, so a reload replays this exact flip.
+      store.recordPick(pick);
       const next = advanceStreak(state, pick);
       spinTo(next.sides[state.step] as CoinSide);
       await delay(flipMs);
       setStreak(next);
-      if (next.status !== 'active') settleStreak(next);
+      if (next.status !== 'active') finishStreak(next);
       else setBanner({ tone: 'info', text: `${coinSideLabel(next.sides[next.step - 1] as CoinSide)} · step ${next.step} of ${COINFLIP_MAX_STREAK}` });
     });
 
   const collectStreak = () => {
     if (busyRef.current || !streak || !canCollectStreak(streak)) return;
-    settleStreak(streak);
+    finishStreak(streak);
     setStreak({ ...streak, status: 'complete' });
   };
 
@@ -210,7 +219,7 @@ export function CoinflipGame({ amount, onAmountChange }: GameProps) {
       setBanner(null);
       setTargetOutcomes([]);
       setTargetShown(0);
-      const round = await openRound(coinflipBytesNeeded('target', flips));
+      const round = await openRound(coinflipBytesNeeded('target', flips), { mode: 'target', pick, flips, minHits });
       if (!round) return;
       const result = resolveTargetFlips(pick, flips, minHits, round.bytes);
       setTargetOutcomes(result.outcomes);
@@ -263,6 +272,8 @@ export function CoinflipGame({ amount, onAmountChange }: GameProps) {
 
   // ---- derived display values ----
   const odds = coinflipTargetOdds(flips, minHits);
+  /** SPEC.md §3.1.2 can price easy targets below 1.00×: a "win" then returns less than the amount. */
+  const subUnit = mode === 'target' && odds.multiplier < 1;
   let headline: number;
   let caption: string;
   if (mode === 'classic') {
@@ -270,9 +281,7 @@ export function CoinflipGame({ amount, onAmountChange }: GameProps) {
     caption = 'Pick a side. 50% chance.';
   } else if (mode === 'target') {
     headline = odds.multiplier;
-    caption = `At least ${minHits} of ${flips} on ${coinSideLabel(pick)} · ${(odds.probability * 100).toFixed(2)}% chance${
-      odds.multiplier < 1 ? ' · returns less than the amount' : ''
-    }`;
+    caption = `At least ${minHits} of ${flips} on ${coinSideLabel(pick)} · ${(odds.probability * 100).toFixed(2)}% chance`;
   } else if (streak && streak.step > 0 && streak.status !== 'lost') {
     headline = streakMultiplier(streak);
     const nxt = streak.status === 'active' ? nextStreakMultiplier(streak) : null;
@@ -283,10 +292,19 @@ export function CoinflipGame({ amount, onAmountChange }: GameProps) {
   }
 
   const stage = (
-    <div className="flex w-full max-w-md flex-col items-center gap-3">
+    <div className="flex w-full max-w-md flex-col items-center gap-2">
       <div className="text-center">
-        <div className="numeric-display text-[28px] font-extrabold leading-none text-accent-secondary">{fmtX(headline)}</div>
-        <p className="mt-1 text-xs text-text-secondary">{caption}</p>
+        <div
+          className={`numeric-display text-[28px] font-extrabold leading-none ${subUnit ? 'text-danger' : 'text-accent-secondary'}`}
+        >
+          {fmtX(headline)}
+        </div>
+        <p className="stage-caption mt-1 text-xs text-text-secondary">{caption}</p>
+        {subUnit && (
+          <p role="alert" className="mt-1.5 rounded-lg border border-danger/50 bg-danger/10 px-3 py-1 text-xs font-semibold text-danger">
+            Below 1.00×: a win returns less than the amount.
+          </p>
+        )}
       </div>
       {(mode !== 'target' || targetOutcomes.length === 0) && (
         <Coin rotation={rotation} duration={flipMs} compact={mode === 'target'} />
@@ -309,7 +327,7 @@ export function CoinflipGame({ amount, onAmountChange }: GameProps) {
         </div>
       )}
       {mode === 'target' && targetOutcomes.length > 0 && (
-        <div className="flex max-w-xs flex-wrap justify-center gap-1.5" aria-label="Flips">
+        <div className="flex max-w-xs flex-wrap justify-center gap-1" aria-label="Flips">
           {targetOutcomes.slice(0, targetShown).map((s, i) => (
             <MiniCoin key={i} side={s} hit={s === pick} />
           ))}
@@ -327,7 +345,7 @@ export function CoinflipGame({ amount, onAmountChange }: GameProps) {
   );
 
   const pickValue = pick === HEADS ? 'heads' : 'tails';
-  const collectPayout = streak && canCollectStreak(streak) ? calculatePayout(ticketRef.current?.bet ?? amount, streakMultiplier(streak)) : 0;
+  const collectPayout = streak && canCollectStreak(streak) ? calculatePayout(streakTicket?.bet ?? amount, streakMultiplier(streak)) : 0;
 
   const dock = (
     <>
@@ -363,6 +381,7 @@ export function CoinflipGame({ amount, onAmountChange }: GameProps) {
       ) : (
         <ActionButton disabled={busy || (roundActive && !streakLive)} onClick={primary}>
           {mode === 'streak' && streakLive ? 'Flip' : 'Flip coin'}
+          {subUnit && <span className="numeric-display text-[10px] font-normal">pays {fmtX(odds.multiplier)} on a win</span>}
         </ActionButton>
       )}
       <HotkeyHint>

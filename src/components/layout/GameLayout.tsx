@@ -5,7 +5,7 @@ import { ReloadBanner } from './BankrollHeader';
 export function GameLayout({ stage, dock }: { stage: ReactNode; dock: ReactNode }) {
   return (
     <>
-      <main className="touch-surface flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-4">
+      <main className="game-stage flex min-h-0 flex-1 flex-col items-center px-4 py-2">
         {stage}
         <ReloadBanner />
       </main>

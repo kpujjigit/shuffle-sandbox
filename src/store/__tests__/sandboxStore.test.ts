@@ -194,3 +194,33 @@ describe('createSandboxStore', () => {
     expect(record.id).toBe(1);
   });
 });
+
+describe('persistence across reloads', () => {
+  it('keeps the round log, revealed seeds and record ids', async () => {
+    const { store, storage } = await freshStore();
+    store.settleRound(store.beginRound('dice', 1, { winChance: 50, direction: 'under' }) as RoundTicket, lose);
+    store.settleRound(store.beginRound('dice', 1) as RoundTicket, lose);
+    const revealed = await store.rotateServerSeed();
+
+    const again = createSandboxStore(storage);
+    await again.ready();
+    const s = again.getState();
+    expect(s.history.map((r) => r.id)).toEqual([2, 1]);
+    expect(s.history[1]?.nonce).toBe(0);
+    expect(s.revealed).toEqual([revealed]);
+    expect(s.roundActive).toBe(false);
+    const next = again.settleRound(again.beginRound('dice', 1) as RoundTicket, lose);
+    expect(next.id).toBe(3);
+  });
+
+  it('persists the active round until it settles', async () => {
+    const { store, storage } = await freshStore();
+    const ticket = store.beginRound('coinflip', 5, { mode: 'streak' }) as RoundTicket;
+    store.recordPick(1);
+    const mid = createSandboxStore(storage).getState();
+    expect(mid.activeRound).toEqual({ ticket, params: { mode: 'streak' }, picks: [1] });
+    expect(mid.roundActive).toBe(true);
+    store.settleRound(ticket, lose);
+    expect(createSandboxStore(storage).getState().activeRound).toBeNull();
+  });
+});
