@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { STARTING_BALANCE } from '../../core/math';
-import { AUDIT_LOG_MAX, REVEALED_SEEDS_MAX, createSandboxStore, isValidStake, type RoundTicket } from '../sandboxStore';
+import { AUDIT_LOG_MAX, PLINKO_MAX_IN_FLIGHT, REVEALED_SEEDS_MAX, createSandboxStore, isValidStake, type RoundTicket } from '../sandboxStore';
 import { SANDBOX_STATE_KEY, validateSandboxState } from '../sandboxState';
 import { createMemoryBackend, createStorage } from '../storage';
 
@@ -222,5 +222,44 @@ describe('persistence across reloads', () => {
     expect(mid.roundActive).toBe(true);
     store.settleRound(ticket, lose);
     expect(createSandboxStore(storage).getState().activeRound).toBeNull();
+  });
+});
+
+describe('concurrent Plinko balls', () => {
+  it('lets Plinko balls share the air, each with its own nonce, settling in any order', async () => {
+    const { store, storage } = await freshStore();
+    const a = store.beginRound('plinko', 10, { rows: 8, risk: 'low' }) as RoundTicket;
+    const b = store.beginRound('plinko', 10, { rows: 8, risk: 'low' }) as RoundTicket;
+    expect([a.nonce, b.nonce]).toEqual([0, 1]);
+    expect(store.getState()).toMatchObject({ roundActive: true, activeRound: { ticket: a } });
+    expect(store.getState().activeRounds).toHaveLength(2);
+    expect(store.getState().sandbox.balance).toBe(STARTING_BALANCE - 20);
+    expect(createSandboxStore(storage).getState().activeRounds).toHaveLength(2);
+
+    store.settleRound(b, { win: true, multiplier: 2.1, params: {}, outcome: [1] });
+    expect(store.getState().activeRounds.map((r) => r.ticket.nonce)).toEqual([0]);
+    store.cancelRound(a);
+    expect(store.getState()).toMatchObject({ roundActive: false, activeRound: null });
+    expect(store.getState().sandbox.balance).toBe(STARTING_BALANCE + 11);
+  });
+
+  it('caps balls in flight and keeps other games exclusive', async () => {
+    const { store } = await freshStore();
+    for (let i = 0; i < PLINKO_MAX_IN_FLIGHT; i++) expect(store.beginRound('plinko', 1)).not.toBeNull();
+    expect(store.beginRound('plinko', 1)).toBeNull();
+    expect(store.beginRound('mines', 1)).toBeNull();
+
+    const other = await freshStore();
+    other.store.beginRound('mines', 1, { mines: 3 });
+    expect(other.store.beginRound('plinko', 1)).toBeNull();
+  });
+
+  it('ignores recordPick while several balls are in the air', async () => {
+    const { store } = await freshStore();
+    store.beginRound('plinko', 1);
+    store.beginRound('plinko', 1);
+    const before = store.getState();
+    store.recordPick(3);
+    expect(store.getState()).toBe(before);
   });
 });

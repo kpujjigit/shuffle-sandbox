@@ -6,7 +6,7 @@
  */
 import type { StorageHelper } from './storage';
 
-export type GameId = 'coinflip' | 'dice';
+export type GameId = 'coinflip' | 'dice' | 'mines' | 'plinko';
 export type RoundParams = Readonly<Record<string, string | number>>;
 
 export const ACTIVE_ROUND_KEY = 'activeRound';
@@ -17,6 +17,10 @@ export const REVEALED_KEY = 'revealed';
 export const AUDIT_LOG_MAX = 500;
 /** Revealed seed pairs kept for verification. */
 export const REVEALED_SEEDS_MAX = 20;
+/** Plinko balls that may be in the air at once (each is its own round and nonce). */
+export const PLINKO_MAX_IN_FLIGHT = 10;
+/** Highest value a recorded pick may take: a Mines tile index (0–24). */
+const MAX_PICK = 24;
 
 export interface RoundTicket {
   readonly gameId: GameId;
@@ -29,9 +33,10 @@ export interface RoundTicket {
 
 /**
  * A round whose stake is already deducted but not yet settled. `params` holds
- * what the player chose at the start (mode, side, win chance…), `picks` the
- * per-step choices of a Coinflip streak. Together with the ticket they
- * rebuild the round exactly after a reload.
+ * what the player chose at the start (mode, side, win chance, mines, rows…),
+ * `picks` the per-step choices: Coinflip streak sides (0/1) or Mines tile
+ * indices (0–24). Together with the ticket they rebuild the round exactly
+ * after a reload.
  */
 export interface ActiveRound {
   readonly ticket: RoundTicket;
@@ -81,7 +86,7 @@ const isFiniteNonNegative = (v: unknown): v is number => typeof v === 'number' &
 const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 const isHex64 = (v: unknown): v is string => typeof v === 'string' && HEX_64.test(v);
 const isClientSeed = (v: unknown): v is string => typeof v === 'string' && CLIENT_SEED.test(v);
-const isGameId = (v: unknown): v is GameId => v === 'coinflip' || v === 'dice';
+const isGameId = (v: unknown): v is GameId => v === 'coinflip' || v === 'dice' || v === 'mines' || v === 'plinko';
 
 function validateParams(value: unknown): RoundParams | null {
   if (!isRecord(value)) return null;
@@ -114,7 +119,7 @@ export function validateActiveRound(value: unknown): ActiveRound | null {
   const ticket = validateTicket(value.ticket);
   const params = validateParams(value.params);
   const picks = validateNumberList(value.picks, MAX_OUTCOME);
-  if (!ticket || !params || !picks || !picks.every((p) => p === 0 || p === 1)) return null;
+  if (!ticket || !params || !picks || !picks.every((p) => Number.isInteger(p) && p <= MAX_PICK)) return null;
   return { ticket, params, picks };
 }
 
@@ -149,6 +154,18 @@ function validateList<T>(value: unknown, max: number, item: (v: unknown) => T | 
   return out;
 }
 
+/**
+ * Unsettled rounds. Several only ever coexist for Plinko (balls in flight);
+ * a single saved object from before multi-ball support is still accepted.
+ */
+export function validateActiveRounds(value: unknown): ActiveRound[] | null {
+  if (!Array.isArray(value)) {
+    const single = validateActiveRound(value);
+    return single ? [single] : null;
+  }
+  return validateList(value, PLINKO_MAX_IN_FLIGHT, validateActiveRound);
+}
+
 export const validateHistory = (v: unknown) => validateList(v, AUDIT_LOG_MAX, validateAuditRecord);
 export const validateRevealed = (v: unknown) => validateList(v, REVEALED_SEEDS_MAX, validateRevealedSeed);
 
@@ -157,20 +174,20 @@ export const validateRevealed = (v: unknown) => validateList(v, REVEALED_SEEDS_M
 // ---------------------------------------------------------------------------
 
 export interface RoundLog {
-  activeRound: ActiveRound | null;
+  activeRounds: ActiveRound[];
   history: AuditRecord[];
   revealed: RevealedSeed[];
 }
 
 export function loadRoundLog(storage: StorageHelper): RoundLog {
   return {
-    activeRound: storage.read(ACTIVE_ROUND_KEY, validateActiveRound, null),
+    activeRounds: storage.read(ACTIVE_ROUND_KEY, validateActiveRounds, []),
     history: storage.read(HISTORY_KEY, validateHistory, []),
     revealed: storage.read(REVEALED_KEY, validateRevealed, []),
   };
 }
 
-export function saveActiveRound(storage: StorageHelper, round: ActiveRound | null): void {
-  if (round) storage.write(ACTIVE_ROUND_KEY, round);
+export function saveActiveRounds(storage: StorageHelper, rounds: readonly ActiveRound[]): void {
+  if (rounds.length > 0) storage.write(ACTIVE_ROUND_KEY, rounds);
   else storage.remove(ACTIVE_ROUND_KEY);
 }

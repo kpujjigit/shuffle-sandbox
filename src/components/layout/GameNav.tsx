@@ -3,8 +3,8 @@ export type GameTab = 'coinflip' | 'dice' | 'mines' | 'plinko';
 const TABS: readonly { id: GameTab; label: string; ready: boolean }[] = [
   { id: 'coinflip', label: 'Coin Flip', ready: true },
   { id: 'dice', label: 'Dice', ready: true },
-  { id: 'mines', label: 'Mines', ready: false },
-  { id: 'plinko', label: 'Plinko', ready: false },
+  { id: 'mines', label: 'Mines', ready: true },
+  { id: 'plinko', label: 'Plinko', ready: true },
 ];
 
 interface GameNavProps {

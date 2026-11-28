@@ -14,6 +14,7 @@ import { generateBytes } from '../../core/rng';
 import { delay, prefersReducedMotion } from '../../hooks/delay';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useHotkeys } from '../../hooks/useHotkeys';
+import { useSound } from '../../hooks/useSound';
 import { useSandbox, useStore } from '../../hooks/useSandboxStore';
 import { BetControls } from '../layout/BetControls';
 import { ActionButton, GameLayout, HotkeyHint } from '../layout/GameLayout';
@@ -77,6 +78,7 @@ export function DiceGame({ amount, onAmountChange }: GameProps) {
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const haptic = useHaptics();
+  const sound = useSound();
 
   const odds = diceOdds(winChance, direction);
   const locked = busy || roundActive;
@@ -121,6 +123,7 @@ export function DiceGame({ amount, onAmountChange }: GameProps) {
       });
       setLastPayout(record.payout);
       haptic(result.win ? 'collect' : 'bust');
+      sound(result.win ? 'win' : 'loss');
     } finally {
       busyRef.current = false;
       setBusy(false);

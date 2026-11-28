@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react';
 import { useHaptics } from '../../hooks/useHaptics';
+import { useSound } from '../../hooks/useSound';
 import type { HapticEvent } from '../../platform/haptics';
 import { ReloadBanner } from './BankrollHeader';
 
@@ -26,7 +27,7 @@ const TONES: Record<Tone, string> = {
   neutral: 'bg-control text-text-primary',
 };
 
-/** 52px primary action CTA. Taps play a light haptic unless `haptic={false}` (the action plays its own). */
+/** 52px primary action CTA. Taps play a light haptic and click unless `haptic={false}` (the action plays its own). */
 export function ActionButton({
   tone = 'primary',
   className = '',
@@ -35,8 +36,12 @@ export function ActionButton({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone; haptic?: HapticEvent | false }) {
   const play = useHaptics();
+  const sound = useSound();
   const click = (e: MouseEvent<HTMLButtonElement>) => {
-    if (haptic) play(haptic);
+    if (haptic) {
+      play(haptic);
+      sound('tap');
+    }
     onClick?.(e);
   };
   return (

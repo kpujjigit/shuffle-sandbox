@@ -240,6 +240,85 @@
     border-radius: 6px;
     padding: 2px 6px;
   }
+
+  /* Mines tiles (docs/DESIGN_SYSTEM.md §4.2) */
+  .mines-tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 10px;
+    border: 1px solid var(--color-border-subtle);
+    background: var(--color-control);
+    transition: background-color 120ms ease, transform 120ms ease;
+  }
+  .mines-hidden:not(:disabled) {
+    cursor: pointer;
+  }
+  .mines-hidden:not(:disabled):hover {
+    background: #232c3d;
+  }
+  .mines-hidden:not(:disabled):active {
+    transform: scale(0.94);
+  }
+  .mines-gem {
+    background: var(--color-surface);
+    color: var(--color-accent-primary);
+    box-shadow: inset 0 0 14px #10b98133;
+    animation: gem-pop 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .mines-mine {
+    background: #f43f5e1a;
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+    animation: mine-shake 200ms linear;
+  }
+  .mines-ghost-gem,
+  .mines-ghost-mine {
+    background: var(--color-surface);
+    opacity: 0.45;
+    animation: ghost-in 160ms ease-out both;
+  }
+  .mines-ghost-gem {
+    color: var(--color-accent-primary);
+  }
+  .mines-ghost-mine {
+    color: var(--color-danger);
+  }
+
+  /* Plinko buckets (docs/DESIGN_SYSTEM.md §4.4) */
+  .plinko-bucket {
+    display: flex;
+    height: 1.75rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 5px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    white-space: nowrap;
+  }
+  .plinko-bucket-hot {
+    background: var(--color-accent-secondary);
+    color: var(--color-text-primary);
+  }
+  .plinko-bucket-warm {
+    background: rgb(139 92 246 / 0.45);
+    color: var(--color-text-primary);
+  }
+  .plinko-bucket-even {
+    background: rgb(245 158 11 / 0.3);
+    color: #fde68a;
+  }
+  .plinko-bucket-cold {
+    background: var(--color-control);
+    color: var(--color-text-secondary);
+  }
+  .plinko-bucket-hit {
+    animation: bucket-hit 120ms ease-out;
+  }
 }
 
 @keyframes sheet-in {
@@ -257,6 +336,36 @@
 @keyframes reload-pulse {
   50% {
     box-shadow: 0 0 0 6px rgb(16 185 129 / 0.15);
+  }
+}
+@keyframes gem-pop {
+  0% {
+    transform: scale(0.85);
+  }
+  60% {
+    transform: scale(1.05);
+  }
+}
+@keyframes mine-shake {
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+@keyframes ghost-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@keyframes bucket-hit {
+  50% {
+    transform: translateY(3px);
+    box-shadow: inset 0 0 0 999px #8b5cf640;
   }
 }
 @keyframes coin-shadow {
@@ -288,7 +397,12 @@
   }
   .reload-pulse,
   .sheet-panel,
-  .mini-coin {
+  .mini-coin,
+  .mines-gem,
+  .mines-mine,
+  .mines-ghost-gem,
+  .mines-ghost-mine,
+  .plinko-bucket-hit {
     animation: none;
   }
 }

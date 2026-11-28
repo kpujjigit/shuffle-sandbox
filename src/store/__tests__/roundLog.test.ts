@@ -6,8 +6,10 @@ import {
   REVEALED_KEY,
   REVEALED_SEEDS_MAX,
   loadRoundLog,
-  saveActiveRound,
+  PLINKO_MAX_IN_FLIGHT,
+  saveActiveRounds,
   validateActiveRound,
+  validateActiveRounds,
   validateHistory,
   validateRevealed,
 } from '../roundLog';
@@ -40,7 +42,7 @@ describe('validateActiveRound', () => {
     ['non-object', () => 'x'],
     ['array', () => []],
     ['ticket missing', (r) => ({ ...r, ticket: null })],
-    ['bad game', (r) => ({ ...r, ticket: { ...r.ticket, gameId: 'mines' } })],
+    ['bad game', (r) => ({ ...r, ticket: { ...r.ticket, gameId: 'roulette' } })],
     ['negative bet', (r) => ({ ...r, ticket: { ...r.ticket, bet: -1 } })],
     ['NaN bet', (r) => ({ ...r, ticket: { ...r.ticket, bet: Number.NaN } })],
     ['string bet', (r) => ({ ...r, ticket: { ...r.ticket, bet: '1' } })],
@@ -59,10 +61,34 @@ describe('validateActiveRound', () => {
     ['picks not array', (r) => ({ ...r, picks: 'x' })],
     ['picks too long', (r) => ({ ...r, picks: Array(33).fill(0) })],
     ['pick NaN', (r) => ({ ...r, picks: [Number.NaN] })],
-    ['pick 2', (r) => ({ ...r, picks: [2] })],
+    ['pick 25', (r) => ({ ...r, picks: [25] })],
+    ['fraction pick', (r) => ({ ...r, picks: [1.5] })],
   ];
   it.each(bad)('rejects %s', (_, mutate) => {
     expect(validateActiveRound(mutate(active()))).toBeNull();
+  });
+
+  it('accepts every game id and Mines tile picks', () => {
+    for (const gameId of ['coinflip', 'dice', 'mines', 'plinko']) {
+      const r = { ...active(), ticket: { ...ticket(), gameId }, picks: [0, 24, 7] };
+      expect(validateActiveRound(r)).toEqual(r);
+    }
+  });
+});
+
+describe('validateActiveRounds', () => {
+  it('accepts a list, capped at the in-flight limit', () => {
+    expect(validateActiveRounds([active(), active()])).toEqual([active(), active()]);
+    expect(validateActiveRounds(Array.from({ length: PLINKO_MAX_IN_FLIGHT + 2 }, active))).toHaveLength(PLINKO_MAX_IN_FLIGHT);
+  });
+
+  it('upgrades a single saved round from older versions', () => {
+    expect(validateActiveRounds(active())).toEqual([active()]);
+  });
+
+  it('rejects a bad single round or a list with a bad entry', () => {
+    expect(validateActiveRounds('x')).toBeNull();
+    expect(validateActiveRounds([active(), { ticket: null }])).toBeNull();
   });
 });
 
@@ -112,19 +138,19 @@ describe('validateRevealed', () => {
   });
 });
 
-describe('loadRoundLog / saveActiveRound', () => {
+describe('loadRoundLog / saveActiveRounds', () => {
   it('defaults when empty, round-trips, purges corrupt keys', () => {
     const backend = createMemoryBackend();
     const storage = createStorage({ backend });
-    expect(loadRoundLog(storage)).toEqual({ activeRound: null, history: [], revealed: [] });
+    expect(loadRoundLog(storage)).toEqual({ activeRounds: [], history: [], revealed: [] });
 
-    saveActiveRound(storage, validateActiveRound(active()));
+    saveActiveRounds(storage, [validateActiveRound(active())!]);
     storage.write(HISTORY_KEY, [record()]);
     storage.write(REVEALED_KEY, [seed()]);
-    expect(loadRoundLog(storage)).toEqual({ activeRound: active(), history: [record()], revealed: [seed()] });
+    expect(loadRoundLog(storage)).toEqual({ activeRounds: [active()], history: [record()], revealed: [seed()] });
 
-    saveActiveRound(storage, null);
-    expect(storage.read(ACTIVE_ROUND_KEY, validateActiveRound, null)).toBeNull();
+    saveActiveRounds(storage, []);
+    expect(storage.read(ACTIVE_ROUND_KEY, validateActiveRounds, null)).toBeNull();
 
     storage.write(HISTORY_KEY, [{ broken: true }]);
     expect(loadRoundLog(storage).history).toEqual([]);
