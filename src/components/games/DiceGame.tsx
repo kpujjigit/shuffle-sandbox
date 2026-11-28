@@ -12,6 +12,7 @@ import {
 import { calculatePayout, clampDiceWinChance, doubleBet, formatCoins, halveBet, type DiceDirection } from '../../core/math';
 import { generateBytes } from '../../core/rng';
 import { delay, prefersReducedMotion } from '../../hooks/delay';
+import { useHaptics } from '../../hooks/useHaptics';
 import { useHotkeys } from '../../hooks/useHotkeys';
 import { useSandbox, useStore } from '../../hooks/useSandboxStore';
 import { BetControls } from '../layout/BetControls';
@@ -75,6 +76,7 @@ export function DiceGame({ amount, onAmountChange }: GameProps) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const haptic = useHaptics();
 
   const odds = diceOdds(winChance, direction);
   const locked = busy || roundActive;
@@ -118,6 +120,7 @@ export function DiceGame({ amount, onAmountChange }: GameProps) {
         outcome: [result.roll],
       });
       setLastPayout(record.payout);
+      haptic(result.win ? 'collect' : 'bust');
     } finally {
       busyRef.current = false;
       setBusy(false);

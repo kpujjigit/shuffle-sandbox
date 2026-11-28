@@ -27,6 +27,7 @@ import {
 } from '../../core/math';
 import { generateBytes, type CoinSide } from '../../core/rng';
 import { delay, prefersReducedMotion } from '../../hooks/delay';
+import { useHaptics } from '../../hooks/useHaptics';
 import { useHotkeys } from '../../hooks/useHotkeys';
 import { useSandbox, useStore } from '../../hooks/useSandboxStore';
 import { settleStreak } from '../../store/recoverRound';
@@ -101,6 +102,7 @@ export function CoinflipGame({ amount, onAmountChange, resumeStreak = null }: Ga
   const [targetShown, setTargetShown] = useState(0);
   const [banner, setBanner] = useState<Banner | null>(null);
   const busyRef = useRef(false);
+  const haptic = useHaptics();
 
   useEffect(() => {
     if (!resumeStreak) return;
@@ -156,8 +158,10 @@ export function CoinflipGame({ amount, onAmountChange, resumeStreak = null }: Ga
     }
   };
 
-  const settleBanner = (win: boolean, payout: number, label: string) =>
+  const settleBanner = (win: boolean, payout: number, label: string) => {
+    haptic(win ? 'collect' : 'bust');
     setBanner(win ? { tone: 'win', text: `${label} · won ${formatCoins(payout)} Coins` } : { tone: 'loss', text: `${label} · no return` });
+  };
 
   const playClassic = () =>
     run(async () => {
@@ -181,6 +185,7 @@ export function CoinflipGame({ amount, onAmountChange, resumeStreak = null }: Ga
     if (!ticket) return;
     const multiplier = streakMultiplier(state);
     const record = settleStreak(store, ticket, state);
+    haptic(state.status === 'lost' ? 'bust' : 'collect');
     if (state.status === 'lost') {
       setBanner({ tone: 'loss', text: `${coinSideLabel(state.sides[state.step] as CoinSide)} · streak ended at ${state.step}` });
     } else {
@@ -205,7 +210,10 @@ export function CoinflipGame({ amount, onAmountChange, resumeStreak = null }: Ga
       await delay(flipMs);
       setStreak(next);
       if (next.status !== 'active') finishStreak(next);
-      else setBanner({ tone: 'info', text: `${coinSideLabel(next.sides[next.step - 1] as CoinSide)} · step ${next.step} of ${COINFLIP_MAX_STREAK}` });
+      else {
+        haptic('reveal');
+        setBanner({ tone: 'info', text: `${coinSideLabel(next.sides[next.step - 1] as CoinSide)} · step ${next.step} of ${COINFLIP_MAX_STREAK}` });
+      }
     });
 
   const collectStreak = () => {
@@ -373,7 +381,7 @@ export function CoinflipGame({ amount, onAmountChange, resumeStreak = null }: Ga
               {nextStreakMultiplier(streak) ? fmtX(nextStreakMultiplier(streak) as number) : ''}
             </span>
           </ActionButton>
-          <ActionButton className="basis-3/5" disabled={busy} onClick={collectStreak}>
+          <ActionButton className="basis-3/5" haptic={false} disabled={busy} onClick={collectStreak}>
             Collect
             <span className="numeric-display text-[10px] font-normal">{formatCoins(collectPayout)} Coins</span>
           </ActionButton>
