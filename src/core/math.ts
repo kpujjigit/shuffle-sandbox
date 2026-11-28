@@ -337,7 +337,11 @@ export const PLINKO_RISKS: readonly PlinkoRisk[] = ['low', 'medium', 'high'];
 
 type PlinkoTable = Record<PlinkoRisk, readonly number[]>;
 
-/** Explicit tables from SPEC.md §3.4, index 0 to R. */
+/**
+ * Explicit "anchor" tables from SPEC.md §3.4, index 0 to R.
+ * The 16-row Low table was recalibrated from ~76.65% to ~98.01% RTP
+ * (same 16.0x edges and 0.5x centre) and SPEC.md was updated to match.
+ */
 export const PLINKO_BASE_TABLES: Readonly<Record<8 | 12 | 16, PlinkoTable>> = {
   8: {
     low: [5.6, 2.1, 1.1, 1.0, 0.5, 1.0, 1.1, 2.1, 5.6],
@@ -350,9 +354,28 @@ export const PLINKO_BASE_TABLES: Readonly<Record<8 | 12 | 16, PlinkoTable>> = {
     high: [170.0, 24.0, 8.1, 2.0, 0.7, 0.2, 0.2, 0.2, 0.7, 2.0, 8.1, 24.0, 170.0],
   },
   16: {
-    low: [16.0, 9.0, 2.0, 1.4, 1.2, 1.1, 1.0, 0.5, 0.5, 0.5, 1.0, 1.1, 1.2, 1.4, 2.0, 9.0, 16.0],
+    low: [16.0, 9.0, 2.0, 1.6, 1.4, 1.1, 1.1, 1.0, 0.5, 1.0, 1.1, 1.1, 1.4, 1.6, 2.0, 9.0, 16.0],
     medium: [110.0, 41.0, 10.0, 5.0, 3.0, 1.5, 1.0, 0.5, 0.3, 0.5, 1.0, 1.5, 3.0, 5.0, 10.0, 41.0, 110.0],
     high: [1000.0, 130.0, 26.0, 9.0, 4.0, 2.0, 0.2, 0.2, 0.2, 0.2, 0.2, 2.0, 4.0, 9.0, 26.0, 130.0, 1000.0],
+  },
+};
+
+/**
+ * Exact 10- and 14-row tables as published in SPEC.md §3.4. They are the
+ * output of derivePlinkoTable() frozen as literals, so the shipped payouts
+ * never depend on floating-point behaviour at load time. A unit test asserts
+ * that they still equal the derivation.
+ */
+export const PLINKO_DERIVED_TABLES: Readonly<Record<10 | 14, PlinkoTable>> = {
+  10: {
+    low: [7.56, 2.63, 1.49, 1.14, 0.95, 0.51, 0.95, 1.14, 1.49, 2.63, 7.56],
+    medium: [20.39, 5.92, 2.31, 1.17, 0.64, 0.34, 0.64, 1.17, 2.31, 5.92, 20.39],
+    high: [68.71, 10.48, 3.14, 0.9, 0.26, 0.2, 0.26, 0.9, 3.14, 10.48, 68.71],
+  },
+  14: {
+    low: [12.77, 5.14, 1.91, 1.51, 1.25, 1.1, 0.97, 0.5, 0.97, 1.1, 1.25, 1.51, 1.91, 5.14, 12.77],
+    medium: [59.57, 20.53, 6.54, 3.25, 1.75, 1.01, 0.54, 0.3, 0.54, 1.01, 1.75, 3.25, 6.54, 20.53, 59.57],
+    high: [415.85, 57.76, 14.69, 4.85, 1.87, 0.44, 0.2, 0.2, 0.2, 0.44, 1.87, 4.85, 14.69, 57.76, 415.85],
   },
 };
 
@@ -369,17 +392,16 @@ function logShapeAt(table: readonly number[], x: number): number {
 }
 
 /**
- * Builds the 10- and 14-row tables with the SPEC.md §3.4 scaling formula
+ * The SPEC.md §3.4 interpolation method for 10 and 14 rows:
  * Multiplier(i) = round(0.98 * S(i) / (C(R, i) * 0.5^R), 2).
  *
- * SPEC.md leaves the shape vector S unspecified. Here S is derived from the
- * neighbouring explicit tables (R-2 and R+2): the weight w(i) is the geometric
- * mean of both neighbours' multipliers, interpolated at the same normalized
- * position i / R, and S(i) = P(i) * w(i) / Σ_j P(j) * w(j). That makes the
- * pre-rounding RTP exactly 98% and keeps the volatility profile between the
- * two neighbours.
+ * The shape vector S is built from the neighbouring anchor tables (R-2 and
+ * R+2): the weight w(i) is the geometric mean of both neighbours'
+ * multipliers, interpolated at the same normalized position i / R, and
+ * S(i) = P(i) * w(i) / Σ_j P(j) * w(j). That makes the pre-rounding RTP
+ * exactly 98% and keeps the volatility profile between the two neighbours.
  */
-function derivePlinkoTable(rows: 10 | 14, risk: PlinkoRisk): number[] {
+export function derivePlinkoTable(rows: 10 | 14, risk: PlinkoRisk): number[] {
   const below = PLINKO_BASE_TABLES[(rows - 2) as 8 | 12][risk];
   const above = PLINKO_BASE_TABLES[(rows + 2) as 12 | 16][risk];
   const weights: number[] = [];
@@ -396,17 +418,9 @@ function derivePlinkoTable(rows: 10 | 14, risk: PlinkoRisk): number[] {
 
 const PLINKO_TABLES: Readonly<Record<PlinkoRows, PlinkoTable>> = {
   8: PLINKO_BASE_TABLES[8],
-  10: {
-    low: derivePlinkoTable(10, 'low'),
-    medium: derivePlinkoTable(10, 'medium'),
-    high: derivePlinkoTable(10, 'high'),
-  },
+  10: PLINKO_DERIVED_TABLES[10],
   12: PLINKO_BASE_TABLES[12],
-  14: {
-    low: derivePlinkoTable(14, 'low'),
-    medium: derivePlinkoTable(14, 'medium'),
-    high: derivePlinkoTable(14, 'high'),
-  },
+  14: PLINKO_DERIVED_TABLES[14],
   16: PLINKO_BASE_TABLES[16],
 };
 

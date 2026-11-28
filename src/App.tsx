@@ -1,4 +1,7 @@
-import { STARTING_BALANCE, formatCoins } from './core/math';
+import { useState } from 'react';
+import { formatCoins } from './core/math';
+import { loadSandboxState } from './store/sandboxState';
+import { createStorage } from './store/storage';
 
 /**
  * Phase 1 placeholder shell. It lays out the top bar, center stage and
@@ -6,12 +9,14 @@ import { STARTING_BALANCE, formatCoins } from './core/math';
  * viewport behaviour can be checked on iOS before any game UI lands (Phase 3).
  */
 export default function App() {
+  const [state] = useState(() => loadSandboxState(createStorage()));
+
   return (
     <div className="app-root bg-canvas">
       <header className="app-header flex items-center justify-between border-b border-border-subtle bg-surface pb-3">
         <span className="text-base font-bold">Shuffle Sandbox</span>
         <span className="numeric-display rounded-full bg-control px-3 py-2 text-xs font-medium text-coin">
-          {formatCoins(STARTING_BALANCE)} Coins
+          {formatCoins(state.balance)} Coins
         </span>
       </header>
 

@@ -4,6 +4,7 @@ import {
   HOUSE_EDGE,
   MAX_BET,
   PLINKO_BASE_TABLES,
+  PLINKO_DERIVED_TABLES,
   PLINKO_RISKS,
   PLINKO_ROWS,
   RTP,
@@ -26,6 +27,7 @@ import {
   clampMinesCount,
   clampPlinkoRows,
   combinations,
+  derivePlinkoTable,
   doubleBet,
   formatCoins,
   getPlinkoMultiplier,
@@ -366,17 +368,32 @@ describe('Plinko (SPEC §3.4)', () => {
     }
   });
 
-  it('keeps the explicit tables at ~98-99% RTP, except the SPEC 16-row Low table', () => {
+  it('keeps every explicit table at ~98-99% RTP', () => {
     for (const rows of [8, 12, 16] as const) {
       for (const risk of PLINKO_RISKS) {
         const rtp = calculatePlinkoRtp(rows, risk);
-        if (rows === 16 && risk === 'low') {
-          // Known SPEC issue: this table as written returns ~76.65%, not ~98%.
-          expect(rtp).toBeCloseTo(0.7665, 3);
-        } else {
-          expect(rtp).toBeGreaterThan(0.985);
-          expect(rtp).toBeLessThan(0.995);
-        }
+        expect(rtp).toBeGreaterThan(0.975);
+        expect(rtp).toBeLessThan(0.995);
+      }
+    }
+  });
+
+  it('calibrates the 16-row Low table to ~98% with 16x edges and a 0.5x centre', () => {
+    const table = getPlinkoMultipliers(16, 'low');
+    expect(table).toEqual([16, 9, 2, 1.6, 1.4, 1.1, 1.1, 1, 0.5, 1, 1.1, 1.1, 1.4, 1.6, 2, 9, 16]);
+    expect(table[0]).toBe(16);
+    expect(table[8]).toBe(0.5);
+    expect(Math.min(...table)).toBe(0.5);
+    expect(calculatePlinkoRtp(16, 'low')).toBeCloseTo(0.98008, 5);
+    // Non-increasing from each edge to the centre.
+    for (let i = 0; i < 8; i++) expect(table[i]).toBeGreaterThanOrEqual(table[i + 1] as number);
+  });
+
+  it('publishes 10/14-row tables that equal the SPEC interpolation method', () => {
+    for (const rows of [10, 14] as const) {
+      for (const risk of PLINKO_RISKS) {
+        expect(PLINKO_DERIVED_TABLES[rows][risk]).toEqual(derivePlinkoTable(rows, risk));
+        expect(getPlinkoMultipliers(rows, risk)).toEqual(PLINKO_DERIVED_TABLES[rows][risk]);
       }
     }
   });

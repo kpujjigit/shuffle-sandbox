@@ -122,25 +122,42 @@ All games operate on a deterministic **98.00% Return to Player (RTP)** target, c
 
 ### **Complete Symmetric Payout Multiplier Tables (\~98.0% RTP)**
 
-| Row Count | Risk Level | Multiplier Distribution (Symmetric: Index 0 to Middle) |
-| :---- | :---- | :---- |
-| **8 Rows** | **Low** | `[5.6x, 2.1x, 1.1x, 1.0x, 0.5x, 1.0x, 1.1x, 2.1x, 5.6x]` |
-|  | **Medium** | `[13.0x, 3.0x, 1.3x, 0.7x, 0.4x, 0.7x, 1.3x, 3.0x, 13.0x]` |
-|  | **High** | `[29.0x, 4.0x, 1.5x, 0.3x, 0.2x, 0.3x, 1.5x, 4.0x, 29.0x]` |
-| **12 Rows** | **Low** | `[10.0x, 3.0x, 1.6x, 1.4x, 1.1x, 1.0x, 0.5x, 1.0x, 1.1x, 1.4x, 1.6x, 3.0x, 10.0x]` |
-|  | **Medium** | `[33.0x, 11.0x, 4.0x, 2.0x, 1.1x, 0.6x, 0.3x, 0.6x, 1.1x, 2.0x, 4.0x, 11.0x, 33.0x]` |
-|  | **High** | `[170.0x, 24.0x, 8.1x, 2.0x, 0.7x, 0.2x, 0.2x, 0.2x, 0.7x, 2.0x, 8.1x, 24.0x, 170.0x]` |
-| **16 Rows** | **Low** | `[16.0x, 9.0x, 2.0x, 1.4x, 1.2x, 1.1x, 1.0x, 0.5x, 0.5x, 0.5x, 1.0x, 1.1x, 1.2x, 1.4x, 2.0x, 9.0x, 16.0x]` |
-|  | **Medium** | `[110.0x, 41.0x, 10.0x, 5.0x, 3.0x, 1.5x, 1.0x, 0.5x, 0.3x, 0.5x, 1.0x, 1.5x, 3.0x, 5.0x, 10.0x, 41.0x, 110.0x]` |
-|  | **High** | `[1000.0x, 130.0x, 26.0x, 9.0x, 4.0x, 2.0x, 0.2x, 0.2x, 0.2x, 0.2x, 0.2x, 2.0x, 4.0x, 9.0x, 26.0x, 130.0x, 1000.0x]` |
+All five row counts are listed in full (bucket index 0 to R). RTP is \$\\sum_i \\binom{R}{i} 0.5^R \\cdot \\text{Multiplier}_i\$. These values are the source of truth for `src/core/math.ts`, and unit tests pin them.
+
+| Row Count | Risk Level | Multiplier Distribution (Symmetric: Index 0 to R) | RTP |
+| :---- | :---- | :---- | :---- |
+| **8 Rows** | **Low** | `[5.6x, 2.1x, 1.1x, 1.0x, 0.5x, 1.0x, 1.1x, 2.1x, 5.6x]` | 98.98% |
+|  | **Medium** | `[13.0x, 3.0x, 1.3x, 0.7x, 0.4x, 0.7x, 1.3x, 3.0x, 13.0x]` | 98.91% |
+|  | **High** | `[29.0x, 4.0x, 1.5x, 0.3x, 0.2x, 0.3x, 1.5x, 4.0x, 29.0x]` | 99.06% |
+| **10 Rows** | **Low** | `[7.56x, 2.63x, 1.49x, 1.14x, 0.95x, 0.51x, 0.95x, 1.14x, 1.49x, 2.63x, 7.56x]` | 97.94% |
+|  | **Medium** | `[20.39x, 5.92x, 2.31x, 1.17x, 0.64x, 0.34x, 0.64x, 1.17x, 2.31x, 5.92x, 20.39x]` | 97.89% |
+|  | **High** | `[68.71x, 10.48x, 3.14x, 0.9x, 0.26x, 0.2x, 0.26x, 0.9x, 3.14x, 10.48x, 68.71x]` | 98.17% |
+| **12 Rows** | **Low** | `[10.0x, 3.0x, 1.6x, 1.4x, 1.1x, 1.0x, 0.5x, 1.0x, 1.1x, 1.4x, 1.6x, 3.0x, 10.0x]` | 98.98% |
+|  | **Medium** | `[33.0x, 11.0x, 4.0x, 2.0x, 1.1x, 0.6x, 0.3x, 0.6x, 1.1x, 2.0x, 4.0x, 11.0x, 33.0x]` | 98.99% |
+|  | **High** | `[170.0x, 24.0x, 8.1x, 2.0x, 0.7x, 0.2x, 0.2x, 0.2x, 0.7x, 2.0x, 8.1x, 24.0x, 170.0x]` | 99.12% |
+| **14 Rows** | **Low** | `[12.77x, 5.14x, 1.91x, 1.51x, 1.25x, 1.1x, 0.97x, 0.5x, 0.97x, 1.1x, 1.25x, 1.51x, 1.91x, 5.14x, 12.77x]` | 98.05% |
+|  | **Medium** | `[59.57x, 20.53x, 6.54x, 3.25x, 1.75x, 1.01x, 0.54x, 0.3x, 0.54x, 1.01x, 1.75x, 3.25x, 6.54x, 20.53x, 59.57x]` | 98.09% |
+|  | **High** | `[415.85x, 57.76x, 14.69x, 4.85x, 1.87x, 0.44x, 0.2x, 0.2x, 0.2x, 0.44x, 1.87x, 4.85x, 14.69x, 57.76x, 415.85x]` | 97.94% |
+| **16 Rows** | **Low** | `[16.0x, 9.0x, 2.0x, 1.6x, 1.4x, 1.1x, 1.1x, 1.0x, 0.5x, 1.0x, 1.1x, 1.1x, 1.4x, 1.6x, 2.0x, 9.0x, 16.0x]` | 98.01% |
+|  | **Medium** | `[110.0x, 41.0x, 10.0x, 5.0x, 3.0x, 1.5x, 1.0x, 0.5x, 0.3x, 0.5x, 1.0x, 1.5x, 3.0x, 5.0x, 10.0x, 41.0x, 110.0x]` | 98.99% |
+|  | **High** | `[1000.0x, 130.0x, 26.0x, 9.0x, 4.0x, 2.0x, 0.2x, 0.2x, 0.2x, 0.2x, 0.2x, 2.0x, 4.0x, 9.0x, 26.0x, 130.0x, 1000.0x]` | 98.98% |
+
+**Revision note (16 Rows / Low):** the original table `[16.0x, 9.0x, 2.0x, 1.4x, 1.2x, 1.1x, 1.0x, 0.5x, 0.5x, 0.5x, …]` returned only 76.65%. It was recalibrated to 98.01%, keeping the 16.0x outer edges and the 0.5x centre floor.
 
 ### **10-Row and 14-Row Interpolation Method**
 
-For non-explicitly listed row counts (\$R=10\$ and \$R=14\$), payouts are derived by binomial tail probability scaling:
+The 10- and 14-row tables above come from binomial probability scaling of the neighbouring explicit ("anchor") tables:
 
-\$\$\\text{Multiplier}(R, \\text{Risk}, i) \= \\text{round}\\left( \\frac{0.98 \\times S(\\text{Risk}, i)}{\\binom{R}{i} \\cdot 0.5^R}, , 2 \\right)\$\$
+\$\$\\text{Multiplier}(R, \\text{Risk}, i) \= \\text{round}\\left( \\frac{0.98 \\times S(\\text{Risk}, i)}{\\binom{R}{i} \\cdot 0.5^R}, 2 \\right)\$\$
 
-where \$S(\\text{Risk}, i)\$ is a normalized variance-weighting shape vector fitting target volatility curves for Low, Medium, and High settings.
+The shape vector \$S\$ is built from the anchor tables at \$R-2\$ and \$R+2\$ (8 and 12 for \$R=10\$, 12 and 16 for \$R=14\$):
+
+1. For each bucket \$i\$, take the normalized position \$x = i / R\$.
+2. In each anchor table \$A\$ (length \$n+1\$), linearly interpolate \$\\ln A\$ at position \$x \\cdot n\$.
+3. The weight \$w_i\$ is the geometric mean of the two interpolated anchor multipliers: \$w_i = \\exp\\big((\\ln A_{R-2}(x) + \\ln A_{R+2}(x)) / 2\\big)\$.
+4. \$S(\\text{Risk}, i) = \\dfrac{P_i \\, w_i}{\\sum_j P_j \\, w_j}\$, where \$P_i = \\binom{R}{i} 0.5^R\$. This makes the RTP exactly 98% before rounding to 2 decimals.
+
+Implementation: `derivePlinkoTable()` in `src/core/math.ts`. The shipped tables are frozen literals (`PLINKO_DERIVED_TABLES`), and a unit test asserts that they equal this derivation.
 
 # **Section 4: Provably Fair Architecture**
 
