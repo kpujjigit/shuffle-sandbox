@@ -1,9 +1,27 @@
-# Deployment: Cloudflare Pages
+# Deployment: Cloudflare
 
-Shuffle Sandbox deploys as a static SPA to Cloudflare Pages through its Git integration.
-Pushes to `main` publish production; every pull request gets its own preview URL.
+Production runs as a **Cloudflare Worker with static assets** at
+<https://shuffle-sandbox.kpujji.workers.dev>, built by Workers Builds from `main`.
+`wrangler.jsonc` tells Cloudflare to serve `./dist` (with `dist/_headers`) and to
+fall back to `index.html` for unknown paths. A Pages project works too; the
+original Pages steps are kept below.
 
-## One-time Cloudflare setup
+## Workers Builds settings (current setup)
+
+In the Worker: **Settings → Build**
+
+| Setting | Value |
+| --- | --- |
+| Git repository | `kpujjigit/shuffle-sandbox` |
+| Production branch | `main` |
+| Build command | `npm run build` |
+| Deploy command | `npx wrangler deploy` |
+| Non-production branch deploy command | `npx wrangler versions upload` (gives each PR branch a preview URL) |
+| Root directory | `/` |
+
+Check locally with `npm run build && npx wrangler deploy --dry-run`.
+
+## Alternative: Cloudflare Pages setup
 
 1. Sign in at <https://dash.cloudflare.com> (a free account is enough).
 2. Open **Workers & Pages** → **Create** → **Pages** tab → **Connect to Git**.
@@ -29,6 +47,7 @@ No environment variables or secrets are needed: the app has no backend and makes
 
 | File | Purpose |
 | --- | --- |
+| `wrangler.jsonc` | Worker name, asset directory and SPA fallback for Workers Builds. |
 | `.nvmrc` | Pins Node 22 for the Cloudflare build image (Vite 8 needs `^20.19 \|\| >=22.12`). |
 | `package.json` `engines` | Same Node floor, for local installs. |
 | `public/_headers` | Copied to `dist/_headers`; Cloudflare applies the CSP and security headers (SPEC Phase 5, docs/SECURITY.md §4.2) and the cache rules below. |
