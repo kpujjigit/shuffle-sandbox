@@ -13,7 +13,7 @@ export function SessionBar() {
   const streakClass = session.streak > 0 ? 'text-accent-secondary' : session.streak < 0 ? 'text-danger' : 'text-text-muted';
 
   return (
-    <div className="flex h-8 shrink-0 items-center gap-4 px-4 text-[10px] text-text-muted">
+    <section aria-label="Session" className="flex h-8 shrink-0 items-center gap-4 px-4 text-[10px] text-text-muted">
       <span>
         Net{' '}
         <span className={`numeric-display text-xs font-medium ${pnlClass}`}>
@@ -40,6 +40,6 @@ export function SessionBar() {
           strokeLinejoin="round"
         />
       </svg>
-    </div>
+    </section>
   );
 }

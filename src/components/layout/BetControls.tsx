@@ -25,8 +25,8 @@ export function BetControls({ amount, onChange, disabled }: BetControlsProps) {
 
   const quick = [
     { label: 'Min', run: () => minBet(balance) },
-    { label: '½', aria: 'Half', run: () => halveBet(amount, balance) },
-    { label: '2×', aria: 'Double', run: () => doubleBet(amount, balance) },
+    { label: '½', aria: '½ (half)', run: () => halveBet(amount, balance) },
+    { label: '2×', aria: '2× (double)', run: () => doubleBet(amount, balance) },
     { label: 'Max', run: () => maxBet(balance) },
   ];
 

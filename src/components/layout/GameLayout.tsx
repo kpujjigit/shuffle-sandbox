@@ -23,7 +23,7 @@ type Tone = 'primary' | 'secondary' | 'neutral';
 
 const TONES: Record<Tone, string> = {
   primary: 'bg-accent-primary text-canvas',
-  secondary: 'bg-accent-secondary text-text-primary',
+  secondary: 'bg-accent-secondary-fill text-text-primary',
   neutral: 'bg-control text-text-primary',
 };
 

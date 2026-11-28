@@ -168,7 +168,7 @@ export function DiceGame({ amount, onAmountChange }: GameProps) {
               style={{ left: `${last.roll}%`, transitionDuration: `${GLIDE_MS}ms` }}
               aria-hidden="true"
             >
-              <span className={last.win ? 'bg-accent-primary text-canvas' : 'bg-danger text-text-primary'}>
+              <span className={last.win ? 'bg-accent-primary text-canvas' : 'bg-danger text-canvas'}>
                 {formatDiceValue(last.roll)}
               </span>
             </div>

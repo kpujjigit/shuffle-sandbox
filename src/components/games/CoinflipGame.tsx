@@ -326,7 +326,7 @@ export function CoinflipGame({ amount, onAmountChange, resumeStreak = null }: Ga
         <Coin rotation={rotation} duration={flipMs} compact={mode === 'target'} />
       )}
       {mode === 'streak' && (
-        <div className="flex flex-wrap justify-center gap-1" aria-label="Streak progress">
+        <div role="group" className="flex flex-wrap justify-center gap-1" aria-label="Streak progress">
           {Array.from({ length: COINFLIP_MAX_STREAK }, (_, i) => {
             const revealed = streak ? revealedStreakSides(streak) : [];
             const side = revealed[i];
@@ -343,7 +343,7 @@ export function CoinflipGame({ amount, onAmountChange, resumeStreak = null }: Ga
         </div>
       )}
       {mode === 'target' && targetOutcomes.length > 0 && (
-        <div className="flex max-w-xs flex-wrap justify-center gap-1" aria-label="Flips">
+        <div role="group" className="flex max-w-xs flex-wrap justify-center gap-1" aria-label="Flips">
           {targetOutcomes.slice(0, targetShown).map((s, i) => (
             <MiniCoin key={i} side={s} hit={s === pick} />
           ))}

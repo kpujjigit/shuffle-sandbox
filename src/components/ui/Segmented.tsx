@@ -16,7 +16,7 @@ export function Segmented<T extends string>({
   disabled,
   tone = 'secondary',
 }: SegmentedProps<T>) {
-  const active = tone === 'primary' ? 'bg-accent-primary text-canvas' : 'bg-accent-secondary text-text-primary';
+  const active = tone === 'primary' ? 'bg-accent-primary text-canvas' : 'bg-accent-secondary-fill text-text-primary';
   return (
     <div role="radiogroup" aria-label={label} className="flex rounded-xl bg-control p-1">
       {options.map((opt) => {

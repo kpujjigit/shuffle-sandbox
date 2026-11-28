@@ -196,7 +196,7 @@ export function ProvablyFairDrawer({ open, onClose }: { open: boolean; onClose: 
           type="button"
           disabled={rotating}
           onClick={() => void store.rotateServerSeed()}
-          className="mb-3 ml-auto min-h-11 rounded-xl bg-accent-secondary px-4 text-xs font-semibold text-text-primary disabled:opacity-50"
+          className="mb-3 ml-auto min-h-11 rounded-xl bg-accent-secondary-fill px-4 text-xs font-semibold text-text-primary disabled:opacity-50"
         >
           Rotate server seed
         </button>

@@ -66,6 +66,6 @@ No `_redirects` or `404.html` is needed. When a project has no top-level `404.ht
 
 1. Open the `*.pages.dev` URL in Safari.
 2. Share → **Add to Home Screen** to install the PWA.
-3. Launch once online so the service worker precaches the bundle, then it works in Airplane Mode.
+3. Launch once online so the service worker precaches the bundle, then it works in Airplane Mode. Run `npm run verify:offline -- <url>` to check this automatically (see [VERIFICATION.md](VERIFICATION.md)).
 
 Preview URLs (`<hash>.shuffle-sandbox.pages.dev`) are separate origins, so each has its own localStorage balance and its own installed copy.

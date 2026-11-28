@@ -15,10 +15,10 @@ export function BankrollHeader({ onOpenFairness, onOpenSettings }: BankrollHeade
 
   return (
     <header className="app-header flex shrink-0 items-center gap-1 min-[360px]:gap-2 border-b border-border-subtle bg-surface pb-2">
-      <span className="mr-auto flex flex-col text-base font-bold leading-[1.05] min-[420px]:flex-row min-[420px]:gap-1.5">
+      <h1 className="m-0 mr-auto flex flex-col text-base font-bold leading-[1.05] min-[420px]:flex-row min-[420px]:gap-1.5">
         <span>Shuffle</span>
         <span className="text-accent-primary">Sandbox</span>
-      </span>
+      </h1>
 
       <div className="flex items-center rounded-full bg-control pl-2.5 min-[360px]:pl-3" aria-live="polite">
         <CoinIcon className="mr-1.5 hidden shrink-0 text-coin min-[360px]:block" width={16} height={16} />

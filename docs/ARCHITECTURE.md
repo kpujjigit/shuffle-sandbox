@@ -271,7 +271,7 @@ The web application is fully optimized for iOS Safari PWA execution, providing a
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     
     <!-- iOS PWA Specific Tags -->
     <meta name="apple-mobile-web-app-capable" content="yes" />

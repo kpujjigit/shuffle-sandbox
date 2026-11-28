@@ -4,7 +4,10 @@ Offline-first, provably fair arcade PWA played with zero-value Sandbox Coins.
 
 * Product spec: [SPEC.md](SPEC.md)
 * Architecture, design and security: [docs/](docs/)
-* Deployment (Cloudflare Pages): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+* Deployment (Cloudflare Worker with static assets): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+* Live: https://shuffle-sandbox.kpujji.workers.dev
+* Lighthouse, accessibility and offline checks: [docs/VERIFICATION.md](docs/VERIFICATION.md)
+* iOS app shell: [docs/IOS.md](docs/IOS.md)
 
 ```sh
 npm ci

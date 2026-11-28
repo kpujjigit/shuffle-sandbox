@@ -24,11 +24,12 @@ The UI is built around a high-contrast dark-mode gaming studio aesthetic tailore
 | `Subtle Border` | `#262F40` | Low-contrast strokes, dividers, panel outlines, structural borders. |
 | `Primary Accent` | `#10B981` | Emerald Pulse. Primary CTAs, active play actions, win states, Cash Out buttons. |
 | `Secondary Accent` | `#8B5CF6` | Electric Violet. Multiplier indicators, active win streak badges, high-risk toggles. |
+| `Secondary Accent Fill` | `#7C3AED` | Deeper violet for filled surfaces that carry white text (selected toggles, violet CTAs, top Plinko buckets), so they clear WCAG AA 4.5:1. |
 | `Warning / Mine` | `#F43F5E` | Crimson Alert. Mine traps, bust indicators, destructive inputs, error toasts. |
 | `Gold Coin Accent` | `#F59E0B` | Amber Coin. Sandbox balance counters, reward highlights, currency iconography. |
 | `Primary Text` | `#F8FAFC` | High-contrast headers, active input values, focal labels. |
 | `Secondary Text` | `#94A3B8` | Descriptive labels, secondary tab states, inactive control text. |
-| `Muted Text` | `#64748B` | Footer micro-copy, disabled states, structural sub-captions, hash previews. |
+| `Muted Text` | `#8390A6` | Footer micro-copy, disabled states, structural sub-captions, hash previews. |
 
 ---
 
