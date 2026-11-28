@@ -1,0 +1,77 @@
+@import 'tailwindcss';
+
+/* Design tokens: docs/DESIGN_SYSTEM.md §1–2 */
+@theme {
+  --color-canvas: #0b0e14;
+  --color-surface: #131822;
+  --color-control: #1c2331;
+  --color-border-subtle: #262f40;
+  --color-accent-primary: #10b981;
+  --color-accent-secondary: #8b5cf6;
+  --color-danger: #f43f5e;
+  --color-coin: #f59e0b;
+  --color-text-primary: #f8fafc;
+  --color-text-secondary: #94a3b8;
+  --color-text-muted: #64748b;
+
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Monaco, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-canvas);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+    overscroll-behavior: none;
+  }
+}
+
+@layer components {
+  /* Single-viewport shell: docs/DESIGN_SYSTEM.md §3 */
+  .app-root {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    width: 100vw;
+    overflow: hidden;
+  }
+
+  /* Safe-area handling: docs/ARCHITECTURE.md §5 */
+  .app-header {
+    min-height: calc(56px + env(safe-area-inset-top));
+    padding-top: max(1rem, env(safe-area-inset-top));
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+
+  .app-footer-nav {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+
+  /* Interactive surfaces must not rubber-band (CLAUDE.md §3) */
+  .touch-surface {
+    touch-action: none;
+    overscroll-behavior: contain;
+  }
+
+  .numeric-display {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums lining-nums;
+    letter-spacing: -0.02em;
+  }
+}
