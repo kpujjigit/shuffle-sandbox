@@ -1,4 +1,6 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react';
+import { useHaptics } from '../../hooks/useHaptics';
+import type { HapticEvent } from '../../platform/haptics';
 import { ReloadBanner } from './BankrollHeader';
 
 /** Center stage (flex-1) plus the bottom control dock in the thumb zone (docs/DESIGN_SYSTEM.md §3). */
@@ -24,16 +26,24 @@ const TONES: Record<Tone, string> = {
   neutral: 'bg-control text-text-primary',
 };
 
-/** 52px primary action CTA. */
+/** 52px primary action CTA. Taps play a light haptic unless `haptic={false}` (the action plays its own). */
 export function ActionButton({
   tone = 'primary',
   className = '',
+  haptic = 'tap',
+  onClick,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone; haptic?: HapticEvent | false }) {
+  const play = useHaptics();
+  const click = (e: MouseEvent<HTMLButtonElement>) => {
+    if (haptic) play(haptic);
+    onClick?.(e);
+  };
   return (
     <button
       type="button"
       {...props}
+      onClick={click}
       className={`flex h-[52px] w-full flex-col items-center justify-center rounded-xl text-sm font-semibold transition-[transform,opacity] active:scale-[0.98] disabled:opacity-50 ${TONES[tone]} ${className}`}
     />
   );
