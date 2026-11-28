@@ -54,6 +54,19 @@ export function truncateTo2(value: number): number {
   return toHundredthsTruncated(value) / 100;
 }
 
+/**
+ * Coins returned for a round: bet × multiplier, floored to 2 decimals.
+ * The bet is taken in whole hundredths and the multiplier at 4 decimals
+ * (the finest precision any game uses, SPEC.md §3.3), and the product is
+ * evaluated in BigInt so large streak multipliers stay exact.
+ */
+export function calculatePayout(bet: number, multiplier: number): number {
+  if (!Number.isFinite(bet) || !Number.isFinite(multiplier) || bet <= 0 || multiplier <= 0) return 0;
+  const cents = BigInt(toHundredthsTruncated(bet));
+  const scaled = BigInt(Math.round(multiplier * 10_000));
+  return Number((cents * scaled) / 10_000n) / 100;
+}
+
 /** Formats a coin amount with grouping and exactly 2 decimals, e.g. "10,000.00". */
 export function formatCoins(amount: number): string {
   return amount.toLocaleString('en-US', {

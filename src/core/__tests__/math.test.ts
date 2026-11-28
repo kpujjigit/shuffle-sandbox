@@ -416,3 +416,18 @@ describe('Plinko (SPEC §3.4)', () => {
     expect(() => getPlinkoMultiplier(8, 'low', 1.5)).toThrow(RangeError);
   });
 });
+
+describe('calculatePayout', () => {
+  it('floors stake × multiplier to 2 decimals', async () => {
+    const { calculatePayout } = await import('../math');
+    expect(calculatePayout(10, 1.96)).toBe(19.6);
+    expect(calculatePayout(1.01, 1.9603)).toBe(1.97);
+    expect(calculatePayout(3.33, 98)).toBe(326.34);
+    expect(calculatePayout(1, 1)).toBe(1);
+    expect(calculatePayout(100_000, 700_037.69)).toBe(70_003_769_000);
+    expect(calculatePayout(10, 0)).toBe(0);
+    expect(calculatePayout(0, 2)).toBe(0);
+    expect(calculatePayout(Number.NaN, 2)).toBe(0);
+    expect(calculatePayout(10, Number.POSITIVE_INFINITY)).toBe(0);
+  });
+});
