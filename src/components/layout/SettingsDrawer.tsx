@@ -64,7 +64,7 @@ export function SettingsDrawer({ open, onClose }: { open: boolean; onClose: () =
             void store.hardReset().then(onClose);
           }}
           className={`mt-3 min-h-11 w-full rounded-xl text-xs font-semibold disabled:opacity-50 ${
-            confirming ? 'bg-danger text-text-primary' : 'bg-control text-danger'
+            confirming ? 'bg-danger text-canvas' : 'bg-control text-rose-400'
           }`}
         >
           {confirming ? 'Tap again to reset everything' : 'Reset sandbox'}

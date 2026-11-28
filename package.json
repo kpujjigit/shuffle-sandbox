@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --coverage",
     "test:watch": "vitest",
+    "verify:offline": "node scripts/verify-offline.mjs",
     "ios:sync": "npm run build && cap sync ios",
     "ios:open": "cap open ios",
     "ios:assets": "capacitor-assets generate --ios --assetPath resources --iconBackgroundColor '#0B0E14' --splashBackgroundColor '#0B0E14' --splashBackgroundColorDark '#0B0E14'"

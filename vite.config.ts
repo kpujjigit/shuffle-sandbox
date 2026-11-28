@@ -22,6 +22,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webmanifest}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
+        // Take control of the first visit too, so the app is offline-ready without a second load.
+        clientsClaim: true,
       },
     }),
   ],

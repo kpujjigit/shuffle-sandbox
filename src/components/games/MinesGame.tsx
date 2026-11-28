@@ -208,7 +208,7 @@ export function MinesGame({ amount, onAmountChange, resumeMines = null }: GamePr
       {/* Never shorter than the board, so a short stage scrolls instead of overlapping. */}
       <div ref={areaRef} className="flex w-full flex-1 items-center justify-center" style={{ minHeight: MIN_BOARD }}>
         <div
-          role="grid"
+          role="group"
           aria-label="Mines board"
           className="touch-surface grid grid-cols-5"
           style={{ width: boardSize, height: boardSize, gap: GAP }}
@@ -225,7 +225,6 @@ export function MinesGame({ amount, onAmountChange, resumeMines = null }: GamePr
               <button
                 key={tile}
                 type="button"
-                role="gridcell"
                 aria-label={label}
                 title={view === 'hidden' && next ? `Next ${fmtX(next.multiplier)}` : undefined}
                 disabled={!live || view !== 'hidden' || busy}

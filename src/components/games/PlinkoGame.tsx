@@ -180,7 +180,7 @@ export function PlinkoGame({ amount, onAmountChange }: GameProps) {
           ))}
         </ol>
         <PlinkoCanvas ref={canvasRef} rows={rows} scale={scale} squish={squish} onPeg={onPeg} />
-        <div className="flex shrink-0 justify-center gap-0.5" style={{ width: (rows + 1) * scale }} aria-label="Buckets">
+        <div role="group" className="flex shrink-0 justify-center gap-0.5" style={{ width: (rows + 1) * scale }} aria-label="Buckets">
           {buckets.map((b) => (
             <button
               key={`${rows}-${risk}-${b.index}-${hits[b.index] ?? 0}`}
