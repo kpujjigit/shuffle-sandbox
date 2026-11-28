@@ -1,0 +1,16 @@
+{
+  "short_name": "Sandbox",
+  "name": "Shuffle Sandbox",
+  "description": "Offline provably fair arcade sandbox played with zero-value Sandbox Coins.",
+  "icons": [
+    { "src": "/icons/icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any maskable" },
+    { "src": "/icons/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable" }
+  ],
+  "start_url": "/",
+  "scope": "/",
+  "background_color": "#0B0E14",
+  "theme_color": "#0B0E14",
+  "default_locale": "en",
+  "display": "standalone",
+  "orientation": "portrait"
+}
